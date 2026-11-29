@@ -562,6 +562,12 @@ def test_a_file_that_cannot_be_written_is_a_sync_error(tmp_path, monkeypatch):
     assert [p.name for p in tmp_path.iterdir()] == ["x.lock.json"]
 
 
+def test_a_folder_that_cannot_be_made_is_a_sync_error(tmp_path):
+    (tmp_path / "file").write_text("")
+    with pytest.raises(cs.SyncError, match="cannot write"):
+        cs._write_json(tmp_path / "file" / "sub" / "x.lock.json", {"a": 2})
+
+
 def files_of(folder):
     return {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in sorted(folder.iterdir())}
 

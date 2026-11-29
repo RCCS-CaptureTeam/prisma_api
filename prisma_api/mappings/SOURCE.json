@@ -1,4 +1,5 @@
 {
+  "derived": "each field keeps field, seen, key, unit, unit_field; the read sections are written in prisma_api",
   "repository": "at404at/PrISMa-Platform-v2",
   "branch": "reinaldo/ontology",
   "commit": "eed1fe8a602dc9fc8198b2ff2c07eb475a3d7617",

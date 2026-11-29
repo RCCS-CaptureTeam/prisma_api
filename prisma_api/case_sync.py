@@ -173,6 +173,7 @@ def write_link(case: str | Path, target: str, entry: dict | None) -> Path:
 def _write_json(path: Path, doc: dict) -> None:
     tmp = path.with_suffix(".tmp")
     try:
+        path.parent.mkdir(parents=True, exist_ok=True)
         tmp.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
         tmp.replace(path)
     except OSError as exc:
@@ -519,7 +520,8 @@ def _read_lock(path: Path) -> dict | None:
             and ("binding" not in r
                  or isinstance(r.get("reference"), dict) and isinstance(r["reference"].get("binding"), str))
             for r in refs):
-        raise SyncError(f"{path} is not a lock file: no list of references with a path")
+        raise SyncError(f"{path} is not a lock file: no list of references with a path "
+                        "(and a binding name beside each binding table)")
     return lock
 
 
@@ -605,7 +607,6 @@ def resolve(api, case: str | Path, bindings: dict | str | Path | None = None,
     if any(c["cause"] == "cloud" for c in changes):
         raise LockChanged(f"{case}: a cloud value changed since the lock; nothing written "
                           f"(take it with prisma-case resolve {case} --upgrade)", changes)
-    resolved_path.parent.mkdir(parents=True, exist_ok=True)
     _write_json(resolved_path, resolved)
     _write_json(lock_path, lock)
     return lock
