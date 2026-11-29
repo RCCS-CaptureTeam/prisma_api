@@ -1,236 +1,33 @@
 endpoint: /api/v2/screening-summaries/
-group: cases_outputs
 views:
-- server_status: live record
-  paths:
-  - /api/v2/screening-summaries/
-  - /api/v2/screening-summaries/{summary_id}/
-  read:
+- read:
     path: /screening-summaries/
     page: {limit: 500, offset: 0}
     results: results
     table: ScreeningSummary
-    row:
-      id: id
-  blocks:
-  - pstudy
-  - mat
-  organisation_difference: one row per scenario of v1 screening counts (materials screened, passing or failing TSA, TEA and LCA, warning counts); the documentation describes a per-material rank instead, which the live row does not carry; the ontology holds no screening statistics
-  reorganisation_hint: decide whether screening counts belong in pstudy; if so add count items per stage outcome, otherwise keep the table as run bookkeeping
+    row: {id: id}
   fields:
-  - field: count
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: list envelope total; pagination bookkeeping
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +record count
-  - field: results
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: list envelope container of the page of records
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +page of records
-  - field: id
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: cloud row primary key; the ontology record ids are its own, not the cloud PK
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +row identifier
-  - field: scenario_id
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: cloud integer foreign key of the scenario; a foreign-key integer is bookkeeping; the ontology names the referenced record by its own key or label (pstudy scenario_label, kept in also_close)
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +record reference
-  - field: mof
-    seen: documented
-    relation: close
-    key:
-      block: mat
-      group: Keys
-      item: name
-    difference: meaning not stated by prisma_api; matched on name; material name of a summary row (example ABEXEM, a CSD refcode spelling); the ontology label of any material record; absent from the live record, whose rows are per-scenario screening counts
-  - field: rank
-    seen: documented
-    relation: close
-    key:
-      block: pstudy
-      group: Keys
-      item: +decision output · output name
-    difference: cloud rank of one material (meaning and ranking metric not stated, example 1); the ontology names the decision output, such as a ranking of materials, but holds no per-candidate rank value; absent from the live record, whose rows are per-scenario screening counts
-  - field: total_materials
-    seen: live
-    relation: close
-    key:
-      block: pstudy
-      group: Computed screening outcome counts
-      item: +candidates screened · 1
-    unit: '1'
-    difference: one of several cloud fields folded into this key
-  - field: tsa_feas
-    seen: live
-    relation: close
-    key:
-      block: pstudy
-      group: Computed screening outcome counts
-      item: +candidates with result · 1 · per layer
-    unit: '1'
-    difference: one of several cloud fields folded into this key
-  - field: tsa_fails
-    seen: live
-    relation: close
-    key:
-      block: pstudy
-      group: Computed screening outcome counts
-      item: +candidates failed · 1 · per layer
-    unit: '1'
-    difference: one of several cloud fields folded into this key
-  - field: tea_feas
-    seen: live
-    relation: close
-    key:
-      block: pstudy
-      group: Computed screening outcome counts
-      item: +candidates with result · 1 · per layer
-    unit: '1'
-    difference: one of several cloud fields folded into this key
-  - field: tea_fails
-    seen: live
-    relation: close
-    key:
-      block: pstudy
-      group: Computed screening outcome counts
-      item: +candidates failed · 1 · per layer
-    unit: '1'
-    difference: one of several cloud fields folded into this key
-  - field: lca_feas
-    seen: live
-    relation: close
-    key:
-      block: pstudy
-      group: Computed screening outcome counts
-      item: +candidates with result · 1 · per layer
-    unit: '1'
-    difference: one of several cloud fields folded into this key
-  - field: lca_fails
-    seen: live
-    relation: close
-    key:
-      block: pstudy
-      group: Computed screening outcome counts
-      item: +candidates failed · 1 · per layer
-    unit: '1'
-    difference: one of several cloud fields folded into this key
-  - field: feas_utilities
-    seen: live
-    relation: close
-    key:
-      block: pstudy
-      group: Computed screening outcome counts
-      item: +candidates meeting criterion · 1 · per criterion
-    unit: '1'
-    difference: one of several cloud fields folded into this key
-  - field: unfeas_utilities
-    seen: live
-    relation: close
-    key:
-      block: pstudy
-      group: Computed screening outcome counts
-      item: +candidates meeting criterion · 1 · per criterion
-    unit: '1'
-    difference: one of several cloud fields folded into this key
-  - field: specerror
-    seen: live
-    relation: close
-    kind: housekeeping
-    unit: '1'
-    difference: 'v1 screening summary: count of the v1 SpecError run-warning flag; a run-diagnostic count'
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +run diagnostic count
-  - field: caerror
-    seen: live
-    relation: close
-    kind: housekeeping
-    unit: '1'
-    difference: 'v1 screening summary: count of the v1 CAError run-warning flag; a run-diagnostic count'
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +run diagnostic count
-  - field: negative_cac
-    seen: live
-    relation: close
-    key:
-      block: pstudy
-      group: Computed screening outcome counts
-      item: +candidates meeting criterion · 1 · per criterion
-    unit: '1'
-    difference: one of several cloud fields folded into this key
-  - field: negative_specca
-    seen: live
-    relation: close
-    key:
-      block: pstudy
-      group: Computed screening outcome counts
-      item: +candidates meeting criterion · 1 · per criterion
-    unit: '1'
-    difference: one of several cloud fields folded into this key
-  - field: feas_pubchem
-    seen: live
-    relation: close
-    kind: housekeeping
-    unit: '1'
-    difference: 'v1 screening summary: count of materials with PubChem data for the LCA (Warnings LCA_PubChem True); a run-diagnostic count'
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +run diagnostic count
-  - field: unfeas_pubchem
-    seen: live
-    relation: close
-    kind: housekeeping
-    unit: '1'
-    difference: 'v1 screening summary: count of materials without PubChem data for the LCA (Warnings LCA_PubChem False); a run-diagnostic count'
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +run diagnostic count
-  - field: climate_change_gt1
-    seen: live
-    relation: close
-    key:
-      block: pstudy
-      group: Computed screening outcome counts
-      item: +candidates meeting criterion · 1 · per criterion
-    unit: '1'
-    difference: one of several cloud fields folded into this key
-  - field: scenario
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: cloud integer foreign key of the scenario; a foreign-key integer is bookkeeping; the ontology names the referenced record by its own key or label (pstudy scenario_label, kept in also_close)
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +record reference
-  - field: tags
-    seen: live
-    relation: exact
-    key:
-      block: shr
-      group: Free text and labels
-      item: +tags
+  - {field: count, seen: both, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: documented, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: scenario_id, seen: both, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: mof, seen: documented, key: {block: mat, group: Keys, item: name}}
+  - {field: rank, seen: documented, key: {block: pstudy, group: Keys, item: +decision output · output name}}
+  - {field: total_materials, seen: live, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates screened · 1}, unit: '1'}
+  - {field: tsa_feas, seen: live, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates with result · 1 · per layer}, unit: '1'}
+  - {field: tsa_fails, seen: live, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates failed · 1 · per layer}, unit: '1'}
+  - {field: tea_feas, seen: live, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates with result · 1 · per layer}, unit: '1'}
+  - {field: tea_fails, seen: live, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates failed · 1 · per layer}, unit: '1'}
+  - {field: lca_feas, seen: live, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates with result · 1 · per layer}, unit: '1'}
+  - {field: lca_fails, seen: live, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates failed · 1 · per layer}, unit: '1'}
+  - {field: feas_utilities, seen: live, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates meeting criterion · 1 · per criterion}, unit: '1'}
+  - {field: unfeas_utilities, seen: live, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates meeting criterion · 1 · per criterion}, unit: '1'}
+  - {field: specerror, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run diagnostic count}, unit: '1'}
+  - {field: caerror, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run diagnostic count}, unit: '1'}
+  - {field: negative_cac, seen: live, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates meeting criterion · 1 · per criterion}, unit: '1'}
+  - {field: negative_specca, seen: live, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates meeting criterion · 1 · per criterion}, unit: '1'}
+  - {field: feas_pubchem, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run diagnostic count}, unit: '1'}
+  - {field: unfeas_pubchem, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run diagnostic count}, unit: '1'}
+  - {field: climate_change_gt1, seen: live, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates meeting criterion · 1 · per criterion}, unit: '1'}
+  - {field: scenario, seen: live, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: tags, seen: live, key: {block: shr, group: Free text and labels, item: +tags}}

@@ -1,27 +1,5 @@
 endpoint: /api/v2/health/
-group: catalog
 views:
-- server_status: not queried
-  paths:
-  - /api/v2/health/
-  blocks: []
-  organisation_difference: Service status route; no ontology counterpart.
-  fields:
-  - field: status
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: service status of the API server
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +run status
-  - field: version
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: API version string of the server
-    key:
-      block: dbrec
-      group: Schemas and catalogue metadata
-      item: +schema identifier
+- fields:
+  - {field: status, seen: documented, key: {block: dbrec, group: Runs and timestamps, item: +run status}}
+  - {field: version, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +schema identifier}}

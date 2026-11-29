@@ -1,52 +1,13 @@
 endpoint: /api/v2/contactor-configurations/
-group: process
 views:
-- server_status: live record
-  paths:
-  - /api/v2/contactor-configurations/
-  - /api/v2/contactor-configurations/{config_id}/
-  read:
+- read:
     path: /contactor-configurations/
     page: {limit: 500, offset: 0}
     results: results
     table: ContactorConfiguration
-    row:
-      id: id
-  blocks:
-  - unit
-  organisation_difference: named contactor preset (file stem) with a free contactor form tag; ontology types the unit operation from the Type list and names its equipment on the unit
-  reorganisation_hint: split contactor_type into a unit operation Type pick and an equipment name on the unit
+    row: {id: id}
   fields:
-  - field: id
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: cloud row primary key
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +row identifier
-  - field: name
-    seen: both
-    relation: close
-    key:
-      block: unit
-      group: Keys
-      item: +equipment
-    difference: name of a reusable contactor configuration ('kiln_std') vs the equipment realising one unit operation; live example 'contactor_configuration_kiln' is the file stem
-  - field: type
-    seen: documented
-    relation: close
-    key:
-      block: unit
-      group: Keys
-      item: +type
-    difference: free contactor form tag ('kiln') vs a unit operation Type pick (e.g. calcination); the Type list has no kiln item; the live record serves this field as contactor_type
-  - field: contactor_type
-    seen: live
-    relation: close
-    key:
-      block: unit
-      group: Keys
-      item: +type
-    difference: contactor form tag from the file stem (kiln, low_pressure_packed_contactor, shell_and_tube_packed_column, direct_contact_cooler, other) vs a unit operation Type pick (calcination, absorption, direct_contact_heat_exchange); it describes the equipment form more than the operation
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: name, seen: both, key: {block: unit, group: Keys, item: +equipment}}
+  - {field: type, seen: documented, key: {block: unit, group: Keys, item: +type}}
+  - {field: contactor_type, seen: live, key: {block: unit, group: Keys, item: +type}}

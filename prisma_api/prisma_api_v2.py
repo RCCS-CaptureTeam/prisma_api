@@ -433,24 +433,23 @@ class PrismaAPIv2:
         """
         return self._get(path, params)
 
-    def values(self, key: str, unit: str | None = None, version=None, **filters) -> list[dict]:
+    def list_values(self, key: str, *, unit: str | None = None, **filters) -> list[dict]:
         """Value rows of one ontology item from every readable endpoint that maps it.
 
         Args:
             key: item address, such as ``/material/property/pure#density``.
             unit: unit to convert each value to; None keeps the stated unit.
-            version: must be None; no data read of the cloud takes a version.
             **filters: names of ``prisma_api.data_access.FILTERS``.
 
         Returns:
             One value row per record and matching field.
 
         Raises:
-            prisma_api.data_access.DataAccessError: see ``prisma_api.data_access.values``.
+            prisma_api.data_access.DataAccessError: see ``prisma_api.data_access.list_values``.
         """
         from prisma_api import data_access
 
-        return data_access.values(self, key, unit=unit, version=version, **filters)
+        return data_access.list_values(self, key, unit=unit, **filters)
 
     def resolve(self, reference: dict, study: dict | None = None, binding: dict | None = None):
         """Value of one ``$data`` or ``$request`` reference.

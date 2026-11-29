@@ -1,40 +1,12 @@
 endpoint: /api/v2/transport-scenarios/
-group: tea_lca
 views:
-- server_status: live record
-  paths:
-  - /api/v2/transport-scenarios/
-  - /api/v2/transport-scenarios/{ts_id}/
-  read:
+- read:
     path: /transport-scenarios/
     page: {limit: 500, offset: 0}
     results: results
     table: TransportScenario
-    filters:
-      scenario_label: name
-    row:
-      id: id
-      scenario_label: name
-  blocks:
-  - pstudy
-  - ltrn
-  organisation_difference: name-only scenario whose label encodes case, sink and country; the ontology carries the scenario as a scenario_label of the Study specification and each leg as a transport unit operation with mode and length
-  reorganisation_hint: add the scenario's legs (mode, carrier kind, length) as rows linked to it, or carry the label as the study scenario_label
+    filters: {scenario_label: name}
+    row: {id: id, scenario_label: name}
   fields:
-  - field: id
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: cloud row primary key; the ontology record ids are its own, not the cloud PK
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +row identifier
-  - field: name
-    seen: both
-    relation: close
-    key:
-      block: pstudy
-      group: Keys
-      item: scenario label
-    difference: 'label of a transport scenario that strings capture case, sink and country together (example ''DAC_carbfix_NO_transport''), not a transport mode; the ontology has no transport scenario record: the scenario is a scenario_label of the Study specification and its legs are transport unit operations with mode and length'
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: name, seen: both, key: {block: pstudy, group: Keys, item: scenario label}}

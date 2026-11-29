@@ -1,13 +1,3 @@
 endpoint: /api/v2/tea-equipment-costs/
-group: tea_lca
 views:
-- server_status: 404 on list path
-  paths:
-  - /api/v2/tea-equipment-costs/
-  - /api/v2/tea-equipment-costs/{id}/
-  blocks:
-  - tcli
-  - tcor
-  organisation_difference: cost rows per equipment item; the ontology puts cost on a capital cost line per unit operation evaluated with a cost correlation; no record fields documented; the list path returns 404 on the production cloud, so no live record exists to check against
-  reorganisation_hint: serve the list path (404 on the production cloud) and document the record fields before any field can be placed
-  fields: []
+- fields: []

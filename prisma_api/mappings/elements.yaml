@@ -1,78 +1,15 @@
 endpoint: /api/v2/elements/
-group: catalog
 views:
-- server_status: empty table
-  paths:
-  - /api/v2/elements/
-  - /api/v2/elements/{element_id}/
-  read:
+- read:
     path: /elements/
     page: {limit: 500, offset: 0}
     results: results
-    row:
-      id: id
-  blocks:
-  - mat
-  - ident
-  - struct
-  organisation_difference: Separate element catalogue (empty on the server); the tree has no element record, an element is a species/material key referred to by Values (pval species).
-  reorganisation_hint: Serve elements as material records of structure kind molecule (species), with atomic weight as a molar mass Value in g/mol.
+    row: {id: id}
   fields:
-  - field: count
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: 'pagination: total number of matching records'
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +record count
-  - field: results
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: 'pagination: page of records'
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +page of records
-  - field: id
-    seen: documented
-    relation: close
-    key:
-      block: mat
-      group: Keys
-      item: id
-    difference: primary key of an element record; the tree has no element record, an element is referred to as a species/material key
-  - field: symbol
-    seen: documented
-    relation: close
-    key:
-      block: ident
-      group: Identifiers
-      item: +formula
-    difference: element symbol, which is the formula of the elemental substance; the tree has no element record
-  - field: name
-    seen: documented
-    relation: close
-    key:
-      block: ident
-      group: Keys
-      item: name
-    difference: name of the element (e.g. Carbon); the tree has no element record
-  - field: atomic_number
-    seen: documented
-    relation: close
-    key:
-      block: ident
-      group: Identifiers
-      item: +atomic number
-    difference: one of several cloud fields folded into this key
-  - field: atomic_weight
-    seen: documented
-    relation: close
-    key:
-      block: struct
-      group: Molecule
-      item: molar mass
-    difference: relative atomic mass of the element (dimensionless, e.g. 12.011), numerically the molar mass in g/mol; unit not stated in the inventory
+  - {field: count, seen: both, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: both, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: id, seen: documented, key: {block: mat, group: Keys, item: id}}
+  - {field: symbol, seen: documented, key: {block: ident, group: Identifiers, item: +formula}}
+  - {field: name, seen: documented, key: {block: ident, group: Keys, item: name}}
+  - {field: atomic_number, seen: documented, key: {block: ident, group: Identifiers, item: +atomic number}}
+  - {field: atomic_weight, seen: documented, key: {block: struct, group: Molecule, item: molar mass}}

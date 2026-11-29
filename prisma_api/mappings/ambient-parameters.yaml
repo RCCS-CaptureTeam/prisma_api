@@ -1,120 +1,21 @@
 endpoint: /api/v2/ambient-parameters/
-group: process
 views:
-- server_status: live record
-  paths:
-  - /api/v2/ambient-parameters/
-  - /api/v2/ambient-parameters/{ap_id}/
-  read:
+- read:
     path: /ambient-parameters/
     page: {limit: 500, offset: 0}
     results: results
     table: EconomicData
-    filters:
-      quantity: name
-    row:
-      id: id
-      quantity: Name
-      source: Reference
-  blocks:
-  - pval
-  - vsrc
-  organisation_difference: flat Name / Units / Reference / Description table filled from v1 EconomicData.toml TEA.General rows, the live record has no Value; ontology puts ambient state on the air feed boundary stream as Conditions and economic factors in the TEA blocks (tfix labour rule, tbas)
-  reorganisation_hint: serve the Value column, split economic factors (e.g. admin_labour_fraction) from ambient state, and move Reference into a Source record
+    filters: {quantity: name}
+    row: {id: id, quantity: Name, source: Reference}
   fields:
-  - field: id
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: cloud row primary key
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +row identifier
-  - field: Name
-    seen: both
-    relation: close
-    key:
-      block: pval
-      group: Keys
-      item: +quantity
-    difference: free parameter name of a TEA.General row of v1 EconomicData.toml (live 'AdministrativeLabourFactor', which the ontology names tfix admin_labour_fraction · 1) vs a quantity name; the table mixes economic factors with ambient state
-  - field: Units
-    seen: both
-    relation: exact
-    key:
-      block: pval
-      group: Keys
-      item: unit
-    difference: capitalised plural spelling Units vs unit; live example '[-]'
-  - field: Value
-    seen: documented
-    relation: exact
-    key:
-      block: pval
-      group: Keys
-      item: value
-    unit_note: value of the Units field in the same row
-    unit_field: Units
-    difference: 'capitalised spelling Value vs value; not in the live record: the served row has Name, Units, Reference, Description but no Value'
-  - field: Description
-    seen: both
-    relation: close
-    key:
-      block: shr
-      group: Free text and labels
-      item: +description
-    difference: one of several cloud fields folded into this key
-  - field: count
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'GET list envelope: total matching rows'
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +record count
-  - field: results
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'GET list envelope: serialized rows'
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +page of records
-  - field: created
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'PUT response counter: rows created'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write counter
-  - field: updated
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'PUT response counter: rows updated'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write counter
-  - field: errors
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'PUT response: error list'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write error
-  - field: Reference
-    seen: live
-    relation: close
-    key:
-      block: vsrc
-      group: Keys
-      item: +source bibliographic id
-    difference: DOI URL stored on each parameter row; the ontology attaches a Source record (source_ref) through Provenance on the Value
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: Name, seen: both, key: {block: pval, group: Keys, item: +quantity}}
+  - {field: Units, seen: both, key: {block: pval, group: Keys, item: unit}}
+  - {field: Value, seen: documented, key: {block: pval, group: Keys, item: value}, unit_field: Units}
+  - {field: Description, seen: both, key: {block: shr, group: Free text and labels, item: +description}}
+  - {field: count, seen: documented, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: documented, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: created, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: updated, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: errors, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: Reference, seen: live, key: {block: vsrc, group: Keys, item: +source bibliographic id}}

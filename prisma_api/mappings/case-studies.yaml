@@ -1,148 +1,23 @@
 endpoint: /api/v2/case-studies/
-group: cases_outputs
 views:
-- server_status: live record
-  paths:
-  - /api/v2/case-studies/
-  read:
+- read:
     path: /case-studies/
     page: {limit: 500, offset: 0}
     results: results
-    row:
-      id: id
-  blocks:
-  - pstudy
-  - sheet
-  organisation_difference: a study-level row (live 'DAC_MIN') with a nested list of screening analyses, each one v1 case; the ontology has a Study specification with a purpose pick and one scenario_label, but no study name and no screening-analysis record
-  reorganisation_hint: add a study label to the Study specification side or map case-studies.name onto a new pstudy item; expose each screening analysis as a scenario_label of that study
+    row: {id: id}
   fields:
-  - field: count
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: list envelope total; pagination bookkeeping
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +record count
-  - field: results
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: list envelope container of the page of records
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +page of records
-  - field: id
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: cloud row primary key; the ontology record ids are its own, not the cloud PK
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +row identifier
-  - field: name
-    seen: both
-    relation: close
-    key:
-      block: pstudy
-      group: Keys
-      item: +study label
-    difference: one of several cloud fields folded into this key
-  - field: description
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: free-text description of the case study (live '')
-    key:
-      block: shr
-      group: Free text and labels
-      item: +description
-  - field: created_at
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: row creation timestamp
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: updated_at
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: row update timestamp
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: screening_analyses
-    seen: live
-    relation: close
-    key:
-      block: pstudy
-      group: 'Study purpose: pick one'
-      item: +screening
-    difference: cloud list of the screening-analysis records of the case study, each a screening of many materials for one v1 case; the ontology marks the purpose of a study as screening and has no screening-analysis record
-  - field: screening_analyses[].id
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: cloud row primary key of a screening analysis
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +row identifier
-  - field: screening_analyses[].name
-    seen: live
-    relation: close
-    key:
-      block: pstudy
-      group: Keys
-      item: scenario label
-    difference: cloud name of one screening analysis = v1 case-study name plus a version suffix (live 'DAC_endurance_compress_UK2030-SSP2-PkBudg1150_heatpump_80_v...'); the ontology labels the case within one study
-  - field: screening_analyses[].description
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: free-text provenance note of the analysis (live 'Set up from v1 case study ...')
-    key:
-      block: shr
-      group: Free text and labels
-      item: +description
-  - field: screening_analyses[].created_at
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: row creation timestamp
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: screening_analyses[].updated_at
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: row update timestamp
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: screening_analyses[].rank
-    seen: live
-    relation: close
-    key:
-      block: pstudy
-      group: Keys
-      item: +decision output · output name
-    difference: meaning not stated; matched on name; live value null; the ontology names the decision output of a study (such as a ranking of materials) and holds no rank number
-  - field: screening_analyses[].flowsheet_seed_template_id
-    seen: live
-    relation: close
-    key:
-      block: sheet
-      group: Keys
-      item: +id
-    difference: cloud string id of the flowsheet seed template the analysis is built from (live 'dac_endurance_compress_uk2030_ssp2_pkbudg1150_heatpump_80_v...'); the ontology System id names one flowsheet record, not a template
+  - {field: count, seen: both, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: documented, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: name, seen: both, key: {block: pstudy, group: Keys, item: +study label}}
+  - {field: description, seen: live, key: {block: shr, group: Free text and labels, item: +description}}
+  - {field: created_at, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: updated_at, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: screening_analyses, seen: live, key: {block: pstudy, group: 'Study purpose: pick one', item: +screening}}
+  - {field: 'screening_analyses[].id', seen: live, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: 'screening_analyses[].name', seen: live, key: {block: pstudy, group: Keys, item: scenario label}}
+  - {field: 'screening_analyses[].description', seen: live, key: {block: shr, group: Free text and labels, item: +description}}
+  - {field: 'screening_analyses[].created_at', seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: 'screening_analyses[].updated_at', seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: 'screening_analyses[].rank', seen: live, key: {block: pstudy, group: Keys, item: +decision output · output name}}
+  - {field: 'screening_analyses[].flowsheet_seed_template_id', seen: live, key: {block: sheet, group: Keys, item: +id}}

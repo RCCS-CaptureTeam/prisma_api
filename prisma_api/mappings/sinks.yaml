@@ -1,196 +1,30 @@
 endpoint: /api/v2/sinks/
-group: tea_lca
 views:
-- server_status: live record
-  paths:
-  - /api/v2/sinks/
-  - /api/v2/sinks/{sink_id}/
-  read:
+- read:
     path: /sinks/
     page: {limit: 500, offset: 0}
     results: results
     table: Sink
-    row:
-      id: id
-  blocks:
-  - pbnd
-  - tpb
-  - vsrc
-  organisation_difference: 'named CO2 sink catalogue with coordinates; the ontology has no sink catalogue: the sink becomes the product boundary stream to the storage system and the place a Location record; the live row also nests the full reference record of its coordinates'
-  reorganisation_hint: describe the sink as the product boundary stream to a storage system and its site as a Location record; reference the coordinates source by a Source record id
+    row: {id: id}
   fields:
-  - field: id
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: cloud row primary key; the ontology record ids are its own, not the cloud PK
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +row identifier
-  - field: name
-    seen: both
-    relation: close
-    key:
-      block: pbnd
-      group: Plant keys now boundary streams
-      item: sink → product stream to the storage system
-    difference: cloud named CO2 sink catalogue row (example 'North Sea'); the ontology carries the sink as the product stream to the storage system, not as a named record
-  - field: slug
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: cloud lookup slug used as PUT match key; no physical meaning
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +record label
-  - field: lat
-    seen: both
-    relation: exact
-    key:
-      block: tpb
-      group: Location record
-      item: +latitude
-  - field: lon
-    seen: both
-    relation: exact
-    key:
-      block: tpb
-      group: Location record
-      item: +longitude
-  - field: coords_reference
-    seen: both
-    relation: close
-    key:
-      block: vsrc
-      group: Keys
-      item: +source bibliographic id
-    difference: cloud holds an inline reference object {Name, Url, Doi, Description, Year} for the coordinates only; the ontology names a Source record by bibliographic id for any value; the live value is a nested reference record (id, Name, Url, Doi, Description, Year), mapped one level down below
-  - field: coords_note
-    seen: both
-    relation: close
-    key:
-      block: shr
-      group: Free text and labels
-      item: +notes
-    difference: one of several cloud fields folded into this key
-  - field: short_name
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: short display label of the sink (example 'carbfix'); same field as sources.short_name, classed bookkeeping there
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +record label
-  - field: notes
-    seen: live
-    relation: close
-    key:
-      block: shr
-      group: Free text and labels
-      item: +notes
-    difference: one of several cloud fields folded into this key
-  - field: coords_reference.id
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: foreign-key id of the reference record (example 110)
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +record reference
-  - field: coords_reference.Name
-    seen: live
-    relation: close
-    key:
-      block: vsrc
-      group: Keys
-      item: +source bibliographic id
-    difference: 'citation text of the reference record (example ''Claude (Anthropic): approximate map coordinates, inferred 2…'', truncated in the live file); the ontology source_ref is a bibliographic id of a Source record, not a free citation text'
-  - field: coords_reference.Url
-    seen: live
-    relation: close
-    key:
-      block: vsrc
-      group: Keys
-      item: +source bibliographic id
-    difference: URL of the reference (example null); the Source record keeps one bibliographic id and has no URL item
-  - field: coords_reference.Doi
-    seen: live
-    relation: close
-    key:
-      block: vsrc
-      group: Keys
-      item: +source bibliographic id
-    difference: DOI of the reference (live example null); the vsrc summary names a DOI as one form of the source's bibliographic id, beside a patent publication number or the designation of a standard, handbook, database or datasheet; the cloud field holds the DOI form only, so it is narrower than source_ref
-  - field: coords_reference.Description
-    seen: live
-    relation: close
-    key:
-      block: shr
-      group: Free text and labels
-      item: +description
-    difference: one of several cloud fields folded into this key
-  - field: coords_reference.Year
-    seen: live
-    relation: exact
-    key:
-      block: vsrc
-      group: Keys
-      item: +source year · calendar year
-  - field: created
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: PUT upsert response bookkeeping, not a record attribute; absent from the live list record
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write counter
-  - field: updated
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: PUT upsert response bookkeeping, not a record attribute; absent from the live list record
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write counter
-  - field: unchanged
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: PUT upsert response bookkeeping, not a record attribute; absent from the live list record
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write counter
-  - field: skipped
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: PUT upsert response bookkeeping, not a record attribute; absent from the live list record
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write counter
-  - field: changes
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: PUT upsert response bookkeeping, not a record attribute; absent from the live list record
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write counter
-  - field: errors
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: PUT upsert response bookkeeping, not a record attribute; absent from the live list record
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write error
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: name, seen: both, key: {block: pbnd, group: Plant keys now boundary streams, item: sink → product stream to the storage system}}
+  - {field: slug, seen: both, key: {block: dbrec, group: Record identity and references, item: +record label}}
+  - {field: lat, seen: both, key: {block: tpb, group: Location record, item: +latitude}}
+  - {field: lon, seen: both, key: {block: tpb, group: Location record, item: +longitude}}
+  - {field: coords_reference, seen: both, key: {block: vsrc, group: Keys, item: +source bibliographic id}}
+  - {field: coords_note, seen: both, key: {block: shr, group: Free text and labels, item: +notes}}
+  - {field: short_name, seen: live, key: {block: dbrec, group: Record identity and references, item: +record label}}
+  - {field: notes, seen: live, key: {block: shr, group: Free text and labels, item: +notes}}
+  - {field: coords_reference.id, seen: live, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: coords_reference.Name, seen: live, key: {block: vsrc, group: Keys, item: +source bibliographic id}}
+  - {field: coords_reference.Url, seen: live, key: {block: vsrc, group: Keys, item: +source bibliographic id}}
+  - {field: coords_reference.Doi, seen: live, key: {block: vsrc, group: Keys, item: +source bibliographic id}}
+  - {field: coords_reference.Description, seen: live, key: {block: shr, group: Free text and labels, item: +description}}
+  - {field: coords_reference.Year, seen: live, key: {block: vsrc, group: Keys, item: +source year · calendar year}}
+  - {field: created, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: updated, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: unchanged, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: skipped, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: changes, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: errors, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}

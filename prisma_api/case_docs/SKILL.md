@@ -84,19 +84,27 @@ them. Tell the user which nodes; pass `--allow-placeholders` only if they ask.
 
 A config value can name cloud data instead of a number: `{"$data": "<block path>#<item>", <filters>, "unit": ...}`
 (one ontology item), `{"$data": "<block path>", "name": ..., "binding": "<name>", "override": {...}}` (a block,
-one value per model field of the binding), or `{"$request": {"get": ..., "params": ..., "take": ..., "unit": ...}}`.
+one value per model field of the binding), or `{"$request": {"get": ..., "params": ..., "take": "/results/0/CEPCI", "unit": ...}}`
+(`take` is a JSON Pointer into the response).
 
 `resolve` takes no `--prod`: it reads production by default, `--dev` reads the local server.
 
 ```
 prisma-case resolve <case.json> --binding <bindings.yaml|json> [--out DIR] [--dev] --json
 prisma-case resolve <case.json> --binding <bindings.yaml|json> [--out DIR] [--dev] --check --json
+prisma-case resolve <case.json> --binding <bindings.yaml|json> [--out DIR] [--dev] --upgrade --json
 ```
 
-`resolve` only reads the cloud. It writes `<stem>.resolved.json` (the case with plain values; a run reads this
-file) and `<stem>.lock.json` (per reference: JSON pointer, value, rows with endpoint, record id, table timestamp,
-filters and unit conversion). Never edit either file by hand. `--check` writes nothing and lists the references
-whose value or rows differ from the lock (`path`, `was`, `now`): exit 1 with a list of changes means the cloud
-data changed, so show the changes and ask before resolving again; exit 1 with an HTTP error on stderr and nothing on
-stdout is a failed request (401/403: see above), not a change. Exit 2 means a reference does not resolve (no row, or more than one row
-and the fields they differ in), or the lock is missing: report the message; don't guess a filter.
+`resolve` only reads the cloud. It writes `<stem>.resolved.json` (the case with plain values) and
+`<stem>.lock.json` (`read_at`, `sha256:` hashes of the case and the resolved file, and per reference: JSON
+pointer, value, `binding` table, rows with endpoint, record id, table timestamp, filters and unit conversion).
+Never edit either file by hand. The lock wins: when the case, its binding tables and both files are in step,
+`resolve` sends no request and writes nothing. Each change has a `cause`: `cloud` (the reference, its binding
+and its row filters are as in the lock, the cloud value or rows differ) or `case` (the case or the binding
+file differs from the lock).
+
+| Exit | Meaning | Do |
+|---|---|---|
+| 0 | files written, or in step; `--check` found no change | report the paths, or that the case is in step with the lock |
+| 1 | `--check` found a change, or a `cloud` change stopped `resolve` (nothing written) | show the changes (`path`, `cause`, `was`, `now`) and ask; `--upgrade` takes the cloud values only on the user's word |
+| 2 | a reference does not resolve (no row, or more than one row and the fields they differ in), the lock is missing for `--check`, a file cannot be read, or a request failed (401/403: see above) | report the message; don't guess a filter |

@@ -3,20 +3,21 @@
 An input of a case names an ontology item by its address (``<block path>#<item>``) or asks one
 cloud request (``$request``). The mapping files in ``prisma_api/mappings`` join each cloud field
 to one ontology item and say, per readable view, how to read it: the GET path, paging, the query
-parameter of each filter and the record field behind each row field. ``values`` returns one value
-row per record and matching field; ``resolve`` reduces a reference to one value (or, for a block,
-one value per model field of a binding); ``resolve_document`` replaces every reference of a case
-and writes a lock that names the rows each value came from.
+parameter of each filter and the record field behind each row field. ``list_values`` returns one
+value row per record and matching field; ``resolve`` reduces a reference to one value (or, for a
+block, one value per model field of a binding); ``resolve_document`` replaces every reference of a
+case and writes a lock that names the rows each value came from.
 
 Terms:
     address: ``<block path>#<item>``, or ``<block path>#<group>#<item>`` when the item name occurs
         in more than one group of the block; a block address has no ``#``.
     filter: one name of ``FILTERS``; a query parameter, a row field, or both, per view.
     value row: ``key``, ``value``, ``unit``, the row fields the mapping gives, ``endpoint``,
-        ``field``, ``table`` and ``hash`` (sha256 of the canonical JSON of the record).
+        ``field``, ``table`` and ``hash`` (``sha256:<hex>`` of the canonical JSON of the record),
+        and, when a unit is asked for, ``conversion`` (``from``, ``to``, ``scale``, ``offset``).
 
-Only ``PrismaAPIv2.get`` reaches the cloud. A version is never sent: no data read of the cloud
-takes one. A reference resolves to exactly one row or raises; nothing is picked silently.
+Only ``PrismaAPIv2.get`` reaches the cloud, and one ``resolve_document`` sends each equal GET one
+time. A reference resolves to exactly one row or raises; nothing is picked silently.
 """
 
 from __future__ import annotations
@@ -27,15 +28,18 @@ import functools
 import json
 import re
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, NamedTuple
 
 from prisma_api import units
-from prisma_api.ontology import OntologyError, _yaml, name_of, sha256_of
+from prisma_api.ontology import OntologyError, _yaml, canonical_json, name_of, sha256_of
 
 __all__ = [
-    "FILTERS", "STUDY_FILTERS", "Address", "DataAccessError", "Resolved", "address_of", "json_key",
-    "parse_address", "request", "resolve", "resolve_document", "validate_mappings", "values",
+    "FILTERS", "STUDY_FILTERS", "Address", "DataAccessError", "Resolved", "address_of",
+    "content_hash", "json_key", "list_values", "parse_address", "request", "resolve",
+    "resolve_document", "validate_mappings",
 ]
 
 FILTERS = ("material", "species", "origin", "quantity", "energy_kind", "location", "price_year",
@@ -43,12 +47,10 @@ FILTERS = ("material", "species", "origin", "quantity", "energy_kind", "location
 STUDY_FILTERS = ("location", "assessment_year", "scenario_label", "price_year", "currency")
 
 FOLDER = Path(__file__).parent / "mappings"
-LOCK_SCHEMA = "prisma_api.case_lock.v1"
 _READ_KEYS = ("path", "page", "results", "table", "filters", "row", "spell", "fixed", "names")
 _ROW_FILTERS = tuple(f for f in FILTERS if f != "endpoint")
 _REFERENCE_KEYS = ("$data", "$request", "unit", "override", "binding", "name")
 _PICK = re.compile(r": pick (one|any)$")
-_TAKE = re.compile(r"([^.\[\]]*)((?:\[\d+\])*)")
 _MISSING = object()
 
 
@@ -85,9 +87,7 @@ class _View:
 # items.csv and the mapping files of one folder
 @dataclass(frozen=True)
 class _Maps:
-    paths: frozenset
-    lookup: dict  # block path -> {text: {(group, item name)}}
-    by_key: dict  # (block code, group, item name) -> (block path, group, item name)
+    lookup: dict  # block path of each items.csv row -> {text: {(group, item name)}}
     files: tuple  # ((file name, parsed doc), ...)
     views: tuple
     source: dict
@@ -96,12 +96,10 @@ class _Maps:
 
 # read items.csv, SOURCE.json and every mapping file of a folder; parse errors are collected
 def _load(folder: Path) -> _Maps:
-    folder = Path(folder)
-    paths, lookup, by_key = set(), {}, {}
+    lookup, by_key = {}, {}
     with open(folder / "items.csv", encoding="utf-8", newline="") as fh:
         for r in csv.DictReader(fh):
             path, group, name = r["path"], r["group"], r["key"]
-            paths.add(path)
             by_key[(r["block_code"], group, name)] = (path, group, name)
             texts = lookup.setdefault(path, {})
             for text in {name, json_key(name), r["key_alias"]} - {""}:
@@ -127,7 +125,7 @@ def _load(folder: Path) -> _Maps:
                 fields.append((f, None if hit is None else _short(lookup, *hit)))
             read = view.get("read")
             views.append(_View(p.name, doc.get("endpoint", ""), view, read if isinstance(read, dict) else None, tuple(fields)))
-    return _Maps(frozenset(paths), lookup, by_key, tuple(files), tuple(views), source, tuple(errors))
+    return _Maps(lookup, tuple(files), tuple(views), source, tuple(errors))
 
 
 # mappings of the package folder, read once
@@ -201,7 +199,7 @@ def _parse_in(m: _Maps, text: str) -> Address:
         raise DataAccessError(f"address {text!r} does not start with a block path")
     parts = text.split("#")
     block = parts[0]
-    if block not in m.paths:
+    if block not in m.lookup:
         raise DataAccessError(f"address {text!r}: block path {block!r} is not in items.csv")
     if len(parts) == 1:
         return Address(block, None, None)
@@ -227,11 +225,6 @@ def _canon_in(m: _Maps, text: str) -> str:
     if a.item is None:
         raise DataAccessError(f"address {text!r} is a block, not an item")
     return _short(m.lookup, *a)
-
-
-# canonical address text of an item address
-def _canon(text: str) -> str:
-    return _canon_in(mappings(), text)
 
 
 # ── Mapping check ────────────────────────────────────────────────────────────
@@ -288,9 +281,8 @@ def validate_mappings() -> dict:
                     bad.append(f"{where}: read.{part} key {k!r} is not a filter name"
                                + (" or id/source" if extra else ""))
         # the server matches a part of a text by default, so the row must confirm each server filter
-        checked = {str(k).split(".", 1)[0] for k in sub["row"]} | set(sub["fixed"])
         bad += [f"{where}: read.filters {k!r} has no row field to confirm it"
-                for k in sub["filters"] if k in _ROW_FILTERS and k not in checked]
+                for k in sub["filters"] if k in _ROW_FILTERS and k not in _row_names(sub)]
         for k, target in sub["row"].items():
             field = target.get("field") if isinstance(target, dict) else target
             if isinstance(target, dict):
@@ -412,10 +404,8 @@ def _records(v2, read: dict, params: dict) -> list:
 
 # the field that holds the value of a name/value table
 def _value_field(v: _View) -> dict | None:
-    with_unit = [f for f, _ in v.fields if "unit_field" in f]
-    if with_unit:
-        return with_unit[0]
-    return next((f for f, _ in v.fields if f.get("field") == "value"), None)
+    return next((f for f, _ in v.fields if "unit_field" in f),
+                next((f for f, _ in v.fields if f.get("field") == "value"), None))
 
 
 # one value row
@@ -426,7 +416,7 @@ def _value_row(v: _View, key: str, field: dict, record: dict, base: dict, value:
         unit = u if isinstance(u, str) and u.strip() else None
     return {"key": key, "value": value, "unit": None if unit is None else str(unit), **base,
             "endpoint": v.endpoint, "field": field.get("field"), "table": v.read.get("table"),
-            "hash": sha256_of(record)}
+            "hash": content_hash(record)}
 
 
 # rows of one key with hard filters (a candidate must know each) and soft filters (used where known)
@@ -440,7 +430,7 @@ def _query(v2, key: str, hard: dict, soft: dict) -> list[tuple[dict, set]]:
         if v.read is not None:
             for name, addr in (v.read.get("names") or {}).items():
                 try:
-                    if _canon(addr) == key:
+                    if _canon_in(m, addr) == key:
                         named.append(name)
                 except DataAccessError:
                     continue
@@ -480,7 +470,7 @@ def _query(v2, key: str, hard: dict, soft: dict) -> list[tuple[dict, set]]:
                 val = _field(record, f["field"])
                 if val is not _MISSING and val is not None:
                     out.append((_value_row(v, key, f, record, base, val), set(used_soft)))
-            if named and value_field is not None and qfield is not None:
+            if value_field is not None and qfield is not None:
                 qname = _field(record, qfield if isinstance(qfield, str) else qfield["field"])
                 val = _field(record, value_field["field"])
                 if qname in named and val is not _MISSING and val is not None:
@@ -496,25 +486,23 @@ def _numeric(v: Any) -> bool:
 
 
 # rows of a key with origin preference and unit conversion
-def _values(v2, key: str, unit: str | None, version, hard: dict, soft: dict) -> list[tuple[dict, set]]:
-    if version is not None:
-        raise DataAccessError(f"version={version!r}: no data read of the cloud takes a version")
+def _values(v2, key: str, unit: str | None, hard: dict, soft: dict) -> list[tuple[dict, set]]:
     unknown = sorted(set(hard) - set(FILTERS))
     if unknown:
         raise DataAccessError(f"unknown filter {', '.join(unknown)}: filters are {', '.join(FILTERS)}")
     lists = sorted(n for n, val in {**soft, **hard}.items() if isinstance(val, list) and n != "origin")
     if lists:
         raise DataAccessError(f"filter {', '.join(lists)} is a list: only origin takes a list")
-    key = _canon(key)
+    key = _canon_in(mappings(), key)
     origins = hard.get("origin")
     if isinstance(origins, list):
         out = []
         for o in origins:
-            out = _query(v2, key, {**hard, "origin": o}, dict(soft))
+            out = _query(v2, key, {**hard, "origin": o}, soft)
             if out:
                 break
     else:
-        out = _query(v2, key, dict(hard), dict(soft))
+        out = _query(v2, key, dict(hard), soft)
     if unit is not None:
         for row, _ in out:
             if row["unit"] is None:
@@ -533,14 +521,25 @@ def _values(v2, key: str, unit: str | None, version, hard: dict, soft: dict) -> 
     return out
 
 
-def values(v2, key: str, unit: str | None = None, version=None, **filters) -> list[dict]:
+def content_hash(obj: Any) -> str:
+    """Hash of a JSON value that names its algorithm.
+
+    Args:
+        obj: JSON value.
+
+    Returns:
+        ``sha256:<hex>`` of ``prisma_api.ontology.canonical_json(obj)``.
+    """
+    return "sha256:" + sha256_of(obj)
+
+
+def list_values(v2, key: str, *, unit: str | None = None, **filters) -> list[dict]:
     """Value rows of one ontology item from every readable endpoint that maps it.
 
     Args:
         v2: ``PrismaAPIv2`` object; only its ``get`` is called.
         key: item address, such as ``/material/property/pure#density``.
         unit: unit to convert each value to; None keeps the stated unit.
-        version: must be None; no data read of the cloud takes a version.
         **filters: names of ``FILTERS``. ``origin`` may be a list in order of preference;
             ``endpoint="/api/v2/<name>/"`` keeps one endpoint; a dict filter matches when each of
             its keys is equal in the row.
@@ -549,30 +548,30 @@ def values(v2, key: str, unit: str | None = None, version=None, **filters) -> li
         One value row per record and matching field (the list can be empty).
 
     Raises:
-        DataAccessError: a version is given, a filter name is not known, a filter other than
-            ``origin`` is a list, the key is not an item address, no readable endpoint maps the
-            item, a server does not page, or a value cannot be converted to ``unit``.
+        DataAccessError: a filter name is not known, a filter other than ``origin`` is a list,
+            the key is not an item address, the mapping files do not load, no readable endpoint
+            maps the item, a GET does not return a list of records, a record is not an object, a
+            server does not page, or a value cannot be converted to ``unit``.
+        requests.HTTPError: the server answers with an error status.
     """
-    return [row for row, _ in _values(v2, key, unit, version, dict(filters), {})]
+    return [row for row, _ in _values(v2, key, unit, filters, {})]
 
 
-# value at a take path: keys joined by "." with [n] indexes
-def _take(obj: Any, path: str) -> Any:
-    if not isinstance(path, str) or not path:
-        raise DataAccessError(f"take {path!r} is not a path")
-    cur = obj
-    for seg in path.split("."):
-        m = _TAKE.fullmatch(seg)
-        if m is None or (not m.group(1) and not m.group(2)):
-            raise DataAccessError(f"take {path!r}: segment {seg!r} is not <key> or <key>[n]")
-        steps = ([m.group(1)] if m.group(1) else []) + [int(i) for i in re.findall(r"\d+", m.group(2))]
-        for s in steps:
-            ok = (isinstance(cur, dict) and s in cur) if isinstance(s, str) else \
-                 (isinstance(cur, list) and s < len(cur))
-            if not ok:
-                raise DataAccessError(f"take {path!r}: the response holds no {s!r} at segment {seg!r}")
-            cur = cur[s]
-    return cur
+# value at a JSON pointer (RFC 6901) that starts with "/"
+def _take(obj: Any, pointer: str) -> Any:
+    if not pointer.startswith("/"):
+        raise DataAccessError(f"take {pointer!r} is not a JSON pointer")
+    for part in pointer[1:].split("/"):
+        if re.search(r"~(?![01])", part):
+            raise DataAccessError(f"take {pointer!r} is not a JSON pointer")
+        part = part.replace("~1", "/").replace("~0", "~")
+        if isinstance(obj, list) and re.fullmatch(r"0|[1-9]\d*", part) and int(part) < len(obj):
+            obj = obj[int(part)]
+        elif isinstance(obj, dict) and part in obj:
+            obj = obj[part]
+        else:
+            raise DataAccessError(f"take {pointer!r}: the response holds no {part!r}")
+    return obj
 
 
 def request(v2, spec: dict) -> dict:
@@ -580,15 +579,19 @@ def request(v2, spec: dict) -> dict:
 
     Args:
         v2: ``PrismaAPIv2`` object; only its ``get`` is called.
-        spec: ``{"get": <path>, "params": {...}, "take": <path in the response>, "unit": <unit>}``
-            with an optional ``"key": <item address>``; the unit is stated, not converted.
+        spec: ``{"get": <path>, "params": {...}, "take": <JSON pointer (RFC 6901) that starts
+            with "/", into the response>, "unit": <unit>}`` with an optional
+            ``"key": <item address>``; the unit is stated, not converted.
 
     Returns:
-        ``{"request", "value", "unit", "key", "hash"}``; ``hash`` is the sha256 of the response.
+        ``{"request", "value", "unit", "key", "hash"}``; ``hash`` is the ``content_hash`` of the
+        response.
 
     Raises:
-        DataAccessError: ``get``, ``take`` or ``unit`` is missing or not a text, ``get`` does not
-            start with ``/``, or the response does not hold the ``take`` path.
+        DataAccessError: ``spec`` is not an object, ``get``, ``take`` or ``unit`` is missing or
+            not a text, ``get`` does not start with ``/``, ``key`` is not an item address,
+            ``take`` is not a JSON pointer, or the response does not hold it.
+        requests.HTTPError: the server answers with an error status.
     """
     if not isinstance(spec, dict):
         raise DataAccessError(f"$request {spec!r} is not an object")
@@ -596,51 +599,31 @@ def request(v2, spec: dict) -> dict:
                or (k == "get" and not spec[k].startswith("/"))]
     if missing:
         raise DataAccessError(f"$request {spec!r} has no {', '.join(missing)}")
-    key = _canon(spec["key"]) if spec.get("key") is not None else None
+    key = _canon_in(mappings(), spec["key"]) if spec.get("key") is not None else None
     resp = v2.get(spec["get"], spec.get("params"))
     return {"request": spec, "value": _take(resp, spec["take"]), "unit": spec["unit"], "key": key,
-            "hash": sha256_of(resp)}
+            "hash": content_hash(resp)}
 
 
 # ── References ───────────────────────────────────────────────────────────────
 
-# reference with "+" proposal markers removed and every key checked
-def _clean(reference: Any) -> dict:
-    if not isinstance(reference, dict):
-        raise DataAccessError(f"reference {reference!r} is not an object")
-    out = {}
-    for k, v in reference.items():
-        name = k[1:] if isinstance(k, str) and k.startswith("+") else k
-        if name not in _REFERENCE_KEYS and name not in FILTERS:
-            raise DataAccessError(f"reference key {k!r} is not one of {', '.join(_REFERENCE_KEYS + FILTERS)}")
-        if name in out:
-            raise DataAccessError(f"reference {reference!r} states {name!r} twice (with and without '+')")
-        out[name] = v
-    return out
-
-
-# binding entry as {"key", "unit"?, <filters>}, "+" markers removed and every key checked
+# binding entry as {"key", "unit"?, <filters>} with every key checked
 def _entry(field: str, entry: Any) -> dict:
     if isinstance(entry, str):
         entry = {"key": entry}
     if not isinstance(entry, dict) or "key" not in entry:
         raise DataAccessError(f"binding entry {field!r} is not an item address or an object with a key")
-    out = {}
-    for k, v in entry.items():
-        name = k[1:] if isinstance(k, str) and k.startswith("+") else k
-        if name not in ("key", "unit") and name not in FILTERS:
+    for k in entry:
+        if k not in ("key", "unit") and k not in FILTERS:
             raise DataAccessError(f"binding entry {field!r} key {k!r} is not key, unit or a filter name")
-        if name in out:
-            raise DataAccessError(f"binding entry {field!r} states {name!r} twice (with and without '+')")
-        out[name] = v
-    return out
+    return entry
 
 
 # one value: given filters {name: (value, from)} plus the study filters a candidate knows
 def _one(v2, key: str, unit: str | None, given: dict, study: dict | None) -> tuple[Any, dict]:
     hard = {n: val for n, (val, _) in given.items()}
     soft = {n: study[n] for n in STUDY_FILTERS if n not in hard and isinstance(study, dict) and n in study}
-    rows = _values(v2, key, unit, None, dict(hard), soft)
+    rows = _values(v2, key, unit, hard, soft)
     if not rows:
         raise DataAccessError(f"no value for {key} with filters {hard}"
                               + (f" and study filters {soft}" if soft else ""))
@@ -661,7 +644,7 @@ def resolve(v2, reference: dict, study: dict | None = None, binding: dict | None
         v2: ``PrismaAPIv2`` object; only its ``get`` is called.
         reference: ``{"$request": {...}}``; ``{"$data": <item address>, <filters>, "unit": ...}``;
             or ``{"$data": <block path>, "name" | "material": ..., <filters>, "override": {...},
-            "binding": <name>}``. A key that starts with ``+`` is read without the ``+``.
+            "binding": <name>}``.
         study: study values; each name of ``STUDY_FILTERS`` that the reference does not state is
             used for the endpoints that know that filter.
         binding: for a block, ``{<model field>: <item address> | {"key": <item address>,
@@ -671,13 +654,21 @@ def resolve(v2, reference: dict, study: dict | None = None, binding: dict | None
         ``Resolved(value, rows)``; for a block the value is ``{<model field>: value}``.
 
     Raises:
-        DataAccessError: the reference holds both or none of ``$data`` and ``$request``, a key
-            that is not known, a key both with and without ``+``, a key besides ``$request`` in a
-            ``$request`` reference, or ``override`` or ``binding`` on an item address; a block has
-            no binding, a binding item is outside the block, or a value has zero or more than one
-            row.
+        DataAccessError: the reference is not an object, holds both or none of ``$data`` and
+            ``$request``, a key that is not known, or a key besides ``$request`` in a
+            ``$request`` reference; an address is not in ``items.csv``; ``name`` and
+            ``material`` differ; ``override`` or ``binding`` is on an item address, or
+            ``override`` is not an object; a block has no binding, or a binding entry is
+            malformed or outside the block; a ``$request`` fails as in ``request``; or a value
+            has zero or more than one row.
+        requests.HTTPError: the server answers with an error status.
     """
-    ref = _clean(reference)
+    ref = reference
+    if not isinstance(ref, dict):
+        raise DataAccessError(f"reference {reference!r} is not an object")
+    for k in ref:
+        if k not in _REFERENCE_KEYS and k not in FILTERS:
+            raise DataAccessError(f"reference key {k!r} is not one of {', '.join(_REFERENCE_KEYS + FILTERS)}")
     if ("$data" in ref) == ("$request" in ref):
         raise DataAccessError(f"reference {reference!r} must hold exactly one of $data and $request")
     if "$request" in ref:
@@ -730,22 +721,32 @@ def resolve_document(v2, doc: dict, bindings: dict | None = None) -> tuple[dict,
 
     Args:
         v2: ``PrismaAPIv2`` object; only its ``get`` is called.
-        doc: case document (``format``, ``graph.nodes[].config``, optional ``study`` or
-            ``+study``); every dict outside the study that holds ``$data`` or ``$request`` is a
-            reference.
+        doc: case document (``format``, ``graph.nodes[].config``, optional ``study``); every dict
+            outside ``study`` that holds ``$data`` or ``$request`` is a reference.
         bindings: ``{<binding name>: {<model field>: ...}}`` for block references.
 
     Returns:
         ``(resolved, lock)``: a copy of the document with values in place of references, and the
-        lock that names the reference, value and rows of each one.
+        lock that names the UTC time of the read and, per reference, the reference, its binding
+        table, value and rows.
 
     Raises:
         DataAccessError: a binding name is not in ``bindings``, or a reference does not resolve.
     """
     import prisma_api
 
-    study = doc.get("study") if "study" in doc else doc.get("+study")
+    study = doc.get("study")
     refs = []
+    responses = {}
+
+    # GET of v2, sent one time per equal (path, params)
+    def get(path: str, params: dict | None = None) -> Any:
+        key = (path, canonical_json(params or {}))
+        if key not in responses:
+            responses[key] = v2.get(path, params)
+        return responses[key]
+
+    read_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     # copy of a node with each reference replaced
     def walk(node: Any, path: str) -> Any:
@@ -754,11 +755,14 @@ def resolve_document(v2, doc: dict, bindings: dict | None = None) -> tuple[dict,
                 name = node.get("binding")
                 if name is not None and name not in (bindings or {}):
                     raise DataAccessError(f"{path}: binding {name!r} is not in the bindings")
-                res = resolve(v2, node, study, (bindings or {}).get(name) if name is not None else None)
-                refs.append({"path": path, "reference": copy.deepcopy(node), "value": copy.deepcopy(res.value),
-                             "rows": res.rows})
+                table = (bindings or {}).get(name)
+                res = resolve(SimpleNamespace(get=get), node, study, table)
+                ref = {"path": path, "reference": copy.deepcopy(node)}
+                if name is not None:
+                    ref["binding"] = copy.deepcopy(table)
+                refs.append({**ref, "value": copy.deepcopy(res.value), "rows": res.rows})
                 return copy.deepcopy(res.value)
-            return {k: copy.deepcopy(v) if path == "" and k in ("study", "+study") else walk(v, f"{path}/{_pointer(k)}")
+            return {k: copy.deepcopy(v) if path == "" and k == "study" else walk(v, f"{path}/{_pointer(k)}")
                     for k, v in node.items()}
         if isinstance(node, list):
             return [walk(v, f"{path}/{i}") for i, v in enumerate(node)]
@@ -767,12 +771,12 @@ def resolve_document(v2, doc: dict, bindings: dict | None = None) -> tuple[dict,
     resolved = walk(doc, "")
     rows = [r for ref in refs for r in ref["rows"] if r.get("table") is not None]
     if rows:
-        stamps = v2.get("/table-timestamps/")
+        stamps = get("/table-timestamps/")
         stamps = stamps.get("timestamps") if isinstance(stamps, dict) else None
         for r in rows:
             r["table_timestamp"] = stamps.get(r["table"]) if isinstance(stamps, dict) else None
-    lock = {"_schema": LOCK_SCHEMA,
-            "source_hash": sha256_of(doc), "resolved_hash": sha256_of(resolved),
+    lock = {"_schema": "prisma_api.case_lock.v1", "read_at": read_at,
+            "source_hash": content_hash(doc), "resolved_hash": content_hash(resolved),
             "client": {"tool": "prisma_api", "tool_version": prisma_api.__version__},
             "server": v2._base_url(), "mappings": copy.deepcopy(mappings().source),
             "references": refs}

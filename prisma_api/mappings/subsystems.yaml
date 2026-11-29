@@ -1,61 +1,14 @@
 endpoint: /api/v2/subsystems/
-group: process
 views:
-- server_status: live record
-  paths:
-  - /api/v2/subsystems/
-  - /api/v2/subsystems/{subsystem_id}/
-  read:
+- read:
     path: /subsystems/
     page: {limit: 500, offset: 0}
     results: results
     table: Subsystem
-    row:
-      id: id
-  blocks:
-  - sheet
-  - smat
-  organisation_difference: 'flat catalog row (id, name = file stem, subsystem_type = folder, notes) linked to case studies through GFK properties; ontology has no subsystem catalog: a system is a flowsheet record whose role per study is the LCA target_type'
-  reorganisation_hint: make name the id of a System (flowsheet) record and replace subsystem_type by the feed stream carbon_origin or by a technology key the ontology would first have to add
+    row: {id: id}
   fields:
-  - field: id
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: cloud row primary key
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +row identifier
-  - field: name
-    seen: both
-    relation: close
-    key:
-      block: sheet
-      group: Keys
-      item: +id
-    difference: free name of a subsystem catalog row ('Capture') vs record id of one route or flowsheet; live example 'adsorption_system_dac' is the file stem of the subsystem YAML (build_case.py:292)
-  - field: type
-    seen: documented
-    relation: close
-    key:
-      block: smat
-      group: Keys
-      item: +carbon origin · pick one (Exchange · Elementary flow · Carbon origin)
-    difference: technology-family tag of the system ('dac') vs the origin of the carbon in the feed stream material (atmosphere for DAC); the ontology maps the v2 tag 'DAC' to the feed boundary stream and its carbon_origin (lgoal Earlier names) and has no technology-family key on a System (flowsheet) record; the live record serves this field as subsystem_type (values dac, mea, pointsource), not type
-  - field: subsystem_type
-    seen: live
-    relation: close
-    key:
-      block: smat
-      group: Keys
-      item: +carbon origin · pick one (Exchange · Elementary flow · Carbon origin)
-    difference: case-family tag from the source folder (dac, mea, pointsource under data/case_studies/subsystem); dac and pointsource tell where the feed carbon comes from, mea names a capture technology; the ontology has no technology-family key on a System (flowsheet) record (lgoal Earlier names maps v2 'DAC' to carbon_origin)
-  - field: notes
-    seen: live
-    relation: close
-    key:
-      block: shr
-      group: Free text and labels
-      item: +notes
-    difference: one of several cloud fields folded into this key
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: name, seen: both, key: {block: sheet, group: Keys, item: +id}}
+  - {field: type, seen: documented, key: {block: smat, group: Keys, item: +carbon origin · pick one (Exchange · Elementary flow · Carbon origin)}}
+  - {field: subsystem_type, seen: live, key: {block: smat, group: Keys, item: +carbon origin · pick one (Exchange · Elementary flow · Carbon origin)}}
+  - {field: notes, seen: live, key: {block: shr, group: Free text and labels, item: +notes}}

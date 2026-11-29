@@ -1,181 +1,37 @@
 endpoint: /api/v2/material-properties/
-group: catalog
 views:
-- server_status: live record
-  paths:
-  - /api/v2/material-properties/
-  read:
+- read:
     path: /material-properties/
     page: {limit: 2000, offset: 0}
     results: results
-    filters:
-      material: material
-      quantity: name
+    filters: {material: material, quantity: name}
     row:
       id: id
       material: material
-      origin: {field: category, split: ['.', 0]}
-      species: {field: category, split: ['.', 1]}
+      origin:
+        field: category
+        split: [., 0]
+      species:
+        field: category
+        split: [., 1]
       quantity: name
       source: reference_doi
-  blocks:
-  - dset
-  - pval
-  - vsrc
-  organisation_difference: 'One cross-domain key/value table keyed by (material, category, name), with text or JSON values (live: a model label) and a units column; the tree places each property in its own block as a Value of a dataset with origin, species and provenance as separate keys.'
-  reorganisation_hint: Split category into origin and species keys, move each row into the dataset of its property set, and keep model labels out of the Value column (as a model pick).
   fields:
-  - field: count
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: 'pagination: total number of matching records'
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +record count
-  - field: results
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: 'pagination: page of records'
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +page of records
-  - field: id
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: row id
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +row identifier
-  - field: material
-    seen: both
-    relation: close
-    key:
-      block: dset
-      group: Keys
-      item: +material
-    difference: material named by its name as the key part of a cross-domain property row (fitted isotherm parameters, pellet properties, prices, LCA links), not only the material a dataset describes
-  - field: material_id
-    seen: documented
-    relation: close
-    key:
-      block: dset
-      group: Keys
-      item: +material
-    difference: integer material id given on PUT as the key part of a cross-domain property row (fitted isotherm parameters, pellet properties, prices, LCA links), not only the material a dataset describes
-  - field: category
-    seen: both
-    relation: close
-    key:
-      block: dset
-      group: Keys
-      item: origin · How obtained pick (Provenance · How obtained)
-    difference: dotted label (live 'analytical.CO2') combining origin and species; the tree keeps origin and species as separate keys
-  - field: name
-    seen: both
-    relation: close
-    key:
-      block: pval
-      group: Keys
-      item: +quantity
-    difference: property or model-parameter name (e.g. q_s_b) of a row in a cross-domain table, where the tree names a parameter inside the record of its block
-  - field: value
-    seen: both
-    relation: close
-    key:
-      block: pval
-      group: Keys
-      item: value
-    unit_note: per row, given by units (live null for the example row)
-    unit_field: units
-    difference: 'any JSON value: number, list, object or a text label (live ''DSL_WILKINS'' for name ''Model''), where the tree Value is a single value with separate range bounds'
-  - field: units
-    seen: both
-    relation: exact
-    key:
-      block: pval
-      group: Keys
-      item: unit
-    difference: same quantity, spelled units
-  - field: description
-    seen: both
-    relation: close
-    key:
-      block: shr
-      group: Free text and labels
-      item: +description
-    difference: one of several cloud fields folded into this key
-  - field: domain
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: domain label (default 'Material'); the tree expresses domain by layer and block placement, not by a field
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +record label
-  - field: reference
-    seen: documented
-    relation: close
-    key:
-      block: dset
-      group: Keys
-      item: +provenance
-    difference: reference object {doi, name, url, year, description}, where the tree Provenance record holds source, locator and how recorded
-  - field: reference_doi
-    seen: both
-    relation: close
-    key:
-      block: vsrc
-      group: Keys
-      item: +source bibliographic id
-    difference: DOI only; the tree source_ref is any bibliographic id
-  - field: reference_name
-    seen: both
-    relation: close
-    key:
-      block: vsrc
-      group: Keys
-      item: +source bibliographic id
-    difference: short name of the reference; the tree source_ref is a bibliographic id
-  - field: created
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'PUT response: rows created'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write counter
-  - field: updated
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'PUT response: rows updated'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write counter
-  - field: deleted
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'PUT response with prune: rows deleted'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write counter
-  - field: errors
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'PUT response: rejected rows'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write error
+  - {field: count, seen: both, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: both, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: material, seen: both, key: {block: dset, group: Keys, item: +material}}
+  - {field: material_id, seen: documented, key: {block: dset, group: Keys, item: +material}}
+  - {field: category, seen: both, key: {block: dset, group: Keys, item: origin · How obtained pick (Provenance · How obtained)}}
+  - {field: name, seen: both, key: {block: pval, group: Keys, item: +quantity}}
+  - {field: value, seen: both, key: {block: pval, group: Keys, item: value}, unit_field: units}
+  - {field: units, seen: both, key: {block: pval, group: Keys, item: unit}}
+  - {field: description, seen: both, key: {block: shr, group: Free text and labels, item: +description}}
+  - {field: domain, seen: both, key: {block: dbrec, group: Record identity and references, item: +record label}}
+  - {field: reference, seen: documented, key: {block: dset, group: Keys, item: +provenance}}
+  - {field: reference_doi, seen: both, key: {block: vsrc, group: Keys, item: +source bibliographic id}}
+  - {field: reference_name, seen: both, key: {block: vsrc, group: Keys, item: +source bibliographic id}}
+  - {field: created, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: updated, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: deleted, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: errors, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}

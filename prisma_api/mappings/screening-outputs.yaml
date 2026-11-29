@@ -1,164 +1,20 @@
 endpoint: /api/v2/screening-outputs/
-group: cases_outputs
 views:
-- server_status: not queried
-  paths:
-  - /api/v2/screening-outputs/ingest/
-  - /api/v2/screening-outputs/ingest/{zip_upload}/
-  blocks:
-  - ttea
-  - tkpi
-  - mat
-  - pstudy
-  organisation_difference: zip upload of v1 result CSVs laid out by batch/source/case/process conditions/type plus an ingest report; the ontology holds results per TEA record, with no file layout or ingest state
-  reorganisation_hint: carry units, price basis and levelisation basis with each ingested KPI column; the ingest report needs no ontology counterpart
-  fields:
-  - field: ok
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'ingest report: whether the batch ingested without problems'
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +run status
-  - field: batches
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: ingest report key, structure not stated
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +response report item
-  - field: scenarios
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'ingest report: per scenario, case study matched and rows written'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +response report item
-  - field: scenarios[].rows
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: rows written for a scenario
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write counter
-  - field: scenarios[].created
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: whether the scenario was newly created
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write flag
-  - field: warnings
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: ingest report warnings
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write error
-  - field: errors
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: ingest report errors
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write error
-  - field: zip_upload
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: upload number of the batch (status path id)
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +row identifier
-  - field: state
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: ingest job state
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +run status
-  - field: error
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: ingest failure message
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write error
-  - field: files_done
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'ingest status: files processed so far'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write counter
-  - field: files_total
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'ingest status: files in the upload'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write counter
-  - field: '*_L2-KPIs.csv'
-    seen: documented
-    relation: close
-    key:
-      block: ttea
-      group: Keys
-      item: +results
-    difference: 'cloud zip member: one v1 KPI result file per case study / process conditions / type, rows per material; the ontology holds results per TEA record of one system'
-  - field: '*_L2_screening-Analysis.csv'
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'blob: a member file of the screening-output zip that the ingest reads (prisma_api_src/prisma_api/prisma_api_v2.py:4287-4289; prisma_api_src/prisma_api/screening_outputs.py:7-8, 45). No source read describes its columns beyond a test fixture holding n_materials (prisma_api_src/tests/test_screening_outputs.py:20), which is placed as screening-outputs.n_materials under pstudy Screening outcome counts (computed) +candidates_screened'
-    key:
-      block: dbrec
-      group: Stored files and sync sources
-      item: +stored file
-  - field: MOF
-    seen: documented
-    relation: close
-    key:
-      block: mat
-      group: Keys
-      item: name
-    difference: meaning not stated by prisma_api; matched on name; KPI-file column holding a material label (example MOF_A); the ontology name is the label of the material record
-  - field: CAC
-    seen: documented
-    relation: close
-    key:
-      block: tkpi
-      group: Levelised per unit of levelisation basis
-      item: +levelised cost · currency per unit of the quantity kind of the levelisation basis
-    difference: meaning not stated by prisma_api; matched on name; v1 name CAC, listed among the Earlier names of levelised_cost (quantity kind mass); unit, levelisation basis and Price basis not stated in the fixture (example 100)
-  - field: n_materials
-    seen: documented
-    relation: close
-    key:
-      block: pstudy
-      group: Computed screening outcome counts
-      item: +candidates screened · 1
-    difference: one of several cloud fields folded into this key
+- fields:
+  - {field: ok, seen: documented, key: {block: dbrec, group: Runs and timestamps, item: +run status}}
+  - {field: batches, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}
+  - {field: scenarios, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}
+  - {field: 'scenarios[].rows', seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: 'scenarios[].created', seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write flag}}
+  - {field: warnings, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: errors, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: zip_upload, seen: documented, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: state, seen: documented, key: {block: dbrec, group: Runs and timestamps, item: +run status}}
+  - {field: error, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: files_done, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: files_total, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: '*_L2-KPIs.csv', seen: documented, key: {block: ttea, group: Keys, item: +results}}
+  - {field: '*_L2_screening-Analysis.csv', seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +stored file}}
+  - {field: MOF, seen: documented, key: {block: mat, group: Keys, item: name}}
+  - {field: CAC, seen: documented, key: {block: tkpi, group: Levelised per unit of levelisation basis, item: +levelised cost · currency per unit of the quantity kind of the levelisation basis}}
+  - {field: n_materials, seen: documented, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates screened · 1}}

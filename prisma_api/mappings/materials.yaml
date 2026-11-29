@@ -1,685 +1,88 @@
 endpoint: /api/v2/materials/
-group: catalog
 views:
-- server_status: live record
-  paths:
-  - /api/v2/materials/
-  - /api/v2/materials/{material_id}/
-  - /api/v2/materials/{material_id}/bundle/
-  - /api/v2/materials/bundle/
-  - /api/v2/materials/bundle/upsert/
-  read:
+- read:
     path: /materials/
     page: {limit: 500, offset: 0}
     results: results
     table: MOF
-    filters:
-      material: name
-    row:
-      id: id
-      material: name
-  blocks:
-  - mat
-  - struct
-  - ygs
-  - dset
-  - ppure
-  - pval
-  - ident
-  - qgs
-  - dT
-  - psol
-  organisation_difference: Flattened catalogue row mixing the material key (mat), structure kind and CIF pointer (struct), the platform model backend (ygs), a species list (dset) and build bookkeeping (lifecycle, metadata), plus a bundle route with one section per database table where the tree splits data by property set, each a dset record pointing at the material.
-  reorganisation_hint: 'Split the row: keep id/name as the material record, move structural_order and cif_url to a structure record, material_backend to a model record, gas_basis to the datasets that carry each species; drop lifecycle/metadata from the scientific payload.'
+    filters: {material: name}
+    row: {id: id, material: name}
   fields:
-  - field: count
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: 'pagination: total number of matching records (/api/v2/materials/, /api/v2/materials/{material_id}/); bulk route: number of bundles returned (/api/v2/materials/{material_id}/bundle/, /api/v2/materials/bundle/)'
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +record count
-  - field: results
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: 'pagination: page of records (/api/v2/materials/, /api/v2/materials/{material_id}/); bulk route: list of bundle objects (/api/v2/materials/{material_id}/bundle/, /api/v2/materials/bundle/) (/api/v2/materials/, /api/v2/materials/{material_id}/); per-bundle write results (/api/v2/materials/bundle/upsert/)'
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +page of records
-  - field: offset
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: pagination offset
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +page position
-  - field: limit
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: pagination limit
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +page position
-  - field: id
-    seen: both
-    relation: exact
-    key:
-      block: mat
-      group: Keys
-      item: id
-    difference: integer database primary key of the material record
-  - field: name
-    seen: both
-    relation: exact
-    key:
-      block: mat
-      group: Keys
-      item: name
-    difference: label of the material record (e.g. a CSD-style code such as ABEXEM)
-  - field: cif_url
-    seen: both
-    relation: close
-    key:
-      block: struct
-      group: Keys
-      item: file
-    difference: URL from which the CIF is fetched, a locator of the structure file rather than the file reference itself
-  - field: structural_order
-    seen: both
-    relation: close
-    key:
-      block: struct
-      group: Keys
-      item: structure kind
-    difference: 'two values only: ''crystalline'' (= +crystal) and ''amorphous_polymer'' (= +amorphous or polymer); the tree pick also has molecule and mixture'
-  - field: material_id
-    seen: both
-    relation: close
-    key:
-      block: mat
-      group: Keys
-      item: id
-    difference: string slug equal to the material name, used as identifier; the tree id is the record key whatever its form
-  - field: material_backend
-    seen: both
-    relation: close
-    key:
-      block: ygs
-      group: Adsorption, mixture rule
-      item: ideal adsorbed solution theory (IAST)
-    difference: name of the platform backend ('tabular_binary_iast', IAST over tabulated binary isotherms), a code label rather than the catalogue model item
-  - field: gas_basis
-    seen: both
-    relation: close
-    key:
-      block: dset
-      group: Keys
-      item: species
-    difference: list of species for which the catalogue holds data (live ['CO2']), not the one species of a dataset
-  - field: supports_humid_ternary
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: reserved, no content
-    key:
-      block: dbrec
-      group: Schemas and catalogue metadata
-      item: +reserved field
-  - field: tags
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: always [] (reserved)
-    key:
-      block: dbrec
-      group: Schemas and catalogue metadata
-      item: +reserved field
-  - field: provenance
-    seen: both
-    relation: close
-    key:
-      block: dset
-      group: Keys
-      item: +provenance
-    difference: constant label 'tabular_material' naming how the record was built, not a pointer to a Provenance record with source, locator and how recorded
-  - field: lifecycle
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: catalogue lifecycle descriptor {object_kind, version} (live {'catalog', 'legacy.v1'})
-    key:
-      block: dbrec
-      group: Schemas and catalogue metadata
-      item: +field container
-  - field: metadata
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: names of the database tables the record was assembled from and the read source (live {django_candidate_tables ['MOF'], source 'live_db'})
-    key:
-      block: dbrec
-      group: Schemas and catalogue metadata
-      item: +field container
-  - field: source_path
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: reserved, no content
-    key:
-      block: dbrec
-      group: Schemas and catalogue metadata
-      item: +reserved field
-  - field: elements
-    seen: documented
-    relation: close
-    key:
-      block: ppure
-      group: All phases
-      item: +species content · 1 · per species
-    difference: list of all elements of the material with their mass fractions; the tree records one species content Value per species
-  - field: elements[].symbol
-    seen: documented
-    relation: close
-    key:
-      block: pval
-      group: Keys
-      item: +species
-    difference: element symbol identifies the species, where the tree points to the species by material id
-  - field: elements[].name
-    seen: documented
-    relation: close
-    key:
-      block: ident
-      group: Keys
-      item: name
-    difference: name of the element species inside a composition row, not of the material itself
-  - field: elements[].mass_fraction
-    seen: documented
-    relation: close
-    key:
-      block: ppure
-      group: All phases
-      item: +species content · 1 · per species
-    unit_note: 1 (mass fraction)
-    unit: '1'
-    difference: mass fraction of one element in the element composition list of the material (keyed by element symbol), where the tree item is the content of a species named by material key with mass or mole basis on the Value
-  - field: _schema
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: bundle schema id (/api/v2/materials/{material_id}/bundle/, /api/v2/materials/bundle/); upsert report schema id (/api/v2/materials/bundle/upsert/)
-    key:
-      block: dbrec
-      group: Schemas and catalogue metadata
-      item: +schema identifier
-  - field: sections
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: list of sections present in this response
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +response report item
-  - field: material
-    seen: documented
-    relation: close
-    key:
-      block: dset
-      group: Keys
-      item: +material
-    difference: embeds the full extended (materials-psdi) material record instead of the material key the datasets point to
-  - field: counts
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: per-section row counts
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +record count
-  - field: cifs
-    seen: documented
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: CIF
-    difference: list of CIF rows of the material with their metadata columns, where the tree holds one CIF of the crystal
-  - field: isotherms
-    seen: documented
-    relation: close
-    key:
-      block: qgs
-      group: Sorption equilibrium
-      item: uptake
-    difference: section of Carbon_Isotherm rows (uptake, Henry coefficient, heat per MOF, molecule and temperature), several qgs items in one row; row fields belong to another root
-  - field: water_kpis
-    seen: documented
-    relation: close
-    key:
-      block: qgs
-      group: Sorption equilibrium
-      item: uptake
-    difference: section of Water_KPIs rows (water uptake, Henry coefficient, heats, per capture source); KPI grouping by capture source is not a tree group; row fields belong to another root
-  - field: carbon_zeopp
-    seen: documented
-    relation: close
-    key:
-      block: dT
-      group: Method
-      item: +geometric pore analysis (Connolly, Zeo++)
-    difference: section of simulated Zeo++ rows (pore limiting diameter, density, POAVF, heat capacity); the tree places each quantity in psol or ppure with this method on the dataset
-  - field: carbon_zeopp_experimental
-    seen: documented
-    relation: close
-    key:
-      block: psol
-      group: Pore
-      item: +pore diameter
-    difference: section of experimental geometric rows (pore limiting diameter, density, POAVF, heat capacity), several items of psol and ppure in one row
-  - field: adsorption_singlepoint
-    seen: documented
-    relation: close
-    key:
-      block: qgs
-      group: Sorption equilibrium
-      item: uptake
-    difference: section of single-point adsorption result rows per structure, mixture, config, component, temperature and pressure; row fields belong to another root
-  - field: heat_capacity
-    seen: documented
-    relation: close
-    key:
-      block: ppure
-      group: All phases
-      item: heat capacity
-    difference: section of heat-capacity rows per structure, CIF md5 and temperature, rather than one item record
-  - field: isotherm_h2
-    seen: documented
-    relation: close
-    key:
-      block: qgs
-      group: Sorption equilibrium
-      item: uptake
-    difference: deprecated repeat of the H2 rows of adsorption_isotherm
-  - field: adsorption_isotherm
-    seen: documented
-    relation: close
-    key:
-      block: qgs
-      group: Sorption equilibrium
-      item: uptake
-    difference: section of isotherm point rows for all gases; the tree records them as uptake points or a table on a qgs dataset
-  - field: mofchecker
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'container: the bundle section of structure-check rows of a material (API_reference_V2_raw.md:374; prisma_api_v2.py:1202-1203); its columns are placed one by one under the mofchecker root'
-    key:
-      block: dbrec
-      group: Schemas and catalogue metadata
-      item: +field container
-  - field: zeopp_metrics
-    seen: documented
-    relation: close
-    key:
-      block: dT
-      group: Method
-      item: +geometric pore analysis (Connolly, Zeo++)
-    difference: section of Zeo++ metric rows (pld, Di per probe and scale); the tree places each quantity in psol with this method on the dataset
-  - field: mof_h2
-    seen: documented
-    relation: close
-    key:
-      block: qgs
-      group: Sorption equilibrium
-      item: uptake
-    difference: single H2 result object per material (or null); its fields are not recorded in the inventory
-  - field: h2_results
-    seen: documented
-    relation: close
-    key:
-      block: qgs
-      group: Sorption equilibrium
-      item: uptake
-    difference: section of H2 result rows; their fields are not recorded in the inventory
-  - field: properties
-    seen: documented
-    relation: close
-    key:
-      block: dset
-      group: Keys
-      item: values or table or file
-    difference: list of material-properties rows of mixed domains (fitted isotherm parameters, pellet properties, prices, LCA links), where the tree places each in its own block
-  - field: missing
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'bulk route: requested ids/names that matched nothing'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write error
-  - field: manifest.json
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: zip archive member listing ids, names, filenames and section counts
-    key:
-      block: dbrec
-      group: Stored files and sync sources
-      item: +stored file
-  - field: cifs[].content
-    seen: documented
-    relation: exact
-    key:
-      block: struct
-      group: Crystal
-      item: CIF
-    difference: raw CIF text of the structure, present when include_cif_content=true
-  - field: cifs[].filename
-    seen: documented
-    relation: close
-    key:
-      block: struct
-      group: Keys
-      item: file
-    difference: stored file name (cifs/<basename>) of the structure file, not the file itself
-  - field: cifs[].file
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'upsert only: multipart part name carrying the CIF upload'
-    key:
-      block: dbrec
-      group: Stored files and sync sources
-      item: +stored file
-  - field: cifs[].md5
-    seen: documented
-    relation: close
-    key:
-      block: struct
-      group: Keys
-      item: +file checksum
-    difference: one of several cloud fields folded into this key
-  - field: cifs[].tags
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: tag names or ids attached to the CIF row
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +record label
-  - field: cifs[].primary
-    seen: documented
-    relation: close
-    key:
-      block: struct
-      group: Keys
-      item: file
-    difference: flag marking which of several CIFs is the material's primary structure; the tree holds one structure file per material
-  - field: cifs[].file_url
-    seen: documented
-    relation: close
-    key:
-      block: struct
-      group: Keys
-      item: file
-    difference: computed URL of the stored structure file, a locator rather than the file reference
-  - field: cifs[].cif_url
-    seen: documented
-    relation: close
-    key:
-      block: struct
-      group: Keys
-      item: file
-    difference: computed URL of the stored structure file, a locator rather than the file reference
-  - field: cifs[].chemical_formula_descriptive
-    seen: documented
-    relation: close
-    key:
-      block: ident
-      group: Identifiers
-      item: +formula
-    difference: unit-cell content with explicit element counts derived from the atom-site loop, not the formula as stated for the material
-  - field: cifs[].chemical_formula
-    seen: documented
-    relation: close
-    key:
-      block: ident
-      group: Identifiers
-      item: +formula
-    difference: unit-cell content formula (descriptive formula without spaces), not the formula as stated for the material
-  - field: cifs[].chemical_formula_sum
-    seen: documented
-    relation: close
-    key:
-      block: ident
-      group: Identifiers
-      item: +formula
-    difference: 'CIF _chemical_formula_sum: element sum per formula unit as the CIF states it; the tree item is one formula of the whole material without a stated convention'
-  - field: cifs[].chemical_formula_structural
-    seen: documented
-    relation: close
-    key:
-      block: ident
-      group: Identifiers
-      item: +formula
-    difference: 'CIF _chemical_formula_structural: formula written to show structural groups; one of several formula conventions the tree does not tell apart'
-  - field: cifs[].chemical_name_common
-    seen: documented
-    relation: close
-    key:
-      block: ident
-      group: Keys
-      item: name
-    difference: common (trivial) name from the CIF, not necessarily the preferred chemical name
-  - field: cifs[].cell_formula_units_Z
-    seen: documented
-    relation: exact
-    key:
-      block: struct
-      group: Crystal
-      item: +Z · 1
-    difference: same quantity, CIF tag spelling _cell_formula_units_Z
-  - field: cifs[].cell_volume
-    seen: documented
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +lattice parameters
-    difference: unit-cell volume; the tree has no separate cell volume item, only the printed lattice parameters it derives from; unit not stated in the inventory
-  - field: cifs[].cell_length_a
-    seen: documented
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +lattice parameters
-    difference: one cell edge length; the tree item holds the lattice parameters as one set; unit not stated in the inventory
-  - field: cifs[].cell_length_b
-    seen: documented
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +lattice parameters
-    difference: one cell edge length; the tree item holds the lattice parameters as one set; unit not stated in the inventory
-  - field: cifs[].cell_length_c
-    seen: documented
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +lattice parameters
-    difference: one cell edge length; the tree item holds the lattice parameters as one set; unit not stated in the inventory
-  - field: cifs[].cell_angle_alpha
-    seen: documented
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +lattice parameters
-    difference: one cell angle; the tree item holds the lattice parameters as one set; unit not stated in the inventory
-  - field: cifs[].cell_angle_beta
-    seen: documented
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +lattice parameters
-    difference: one cell angle; the tree item holds the lattice parameters as one set; unit not stated in the inventory
-  - field: cifs[].cell_angle_gamma
-    seen: documented
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +lattice parameters
-    difference: one cell angle; the tree item holds the lattice parameters as one set; unit not stated in the inventory
-  - field: cifs[].symmetry_cell_setting
-    seen: documented
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +crystal system
-    difference: CIF cell setting of the space group; its CIF value list also holds 'rhombohedral', a lattice setting that is not in the tree Crystal system list (triclinic, monoclinic, orthorhombic, tetragonal, trigonal, hexagonal, cubic)
-  - field: cifs[].symmetry_space_group_name
-    seen: documented
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +space group
-    difference: space-group name of unstated notation, not fixed to the Hermann-Mauguin symbol the tree picks from
-  - field: cifs[].symmetry_space_group_name_H_M
-    seen: documented
-    relation: exact
-    key:
-      block: struct
-      group: Crystal
-      item: +space group
-    difference: same quantity, CIF tag _symmetry_space_group_name_H-M (Hermann-Mauguin symbol)
-  - field: cifs[].symmetry_space_group_name_Hall
-    seen: documented
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +space group
-    difference: Hall symbol of the space group, a different notation from the Hermann-Mauguin symbol the tree picks from
-  - field: cifs[].symmetry_Int_Tables_number
-    seen: documented
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +space group
-    difference: International Tables number (1-230) of the space group, a numeric code instead of the Hermann-Mauguin symbol
-  - field: cifs[].space_group_name_H_M_alt
-    seen: documented
-    relation: exact
-    key:
-      block: struct
-      group: Crystal
-      item: +space group
-    difference: same quantity, CIF tag _space_group_name_H-M_alt (Hermann-Mauguin symbol)
-  - field: cifs[].space_group_name_Hall
-    seen: documented
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +space group
-    difference: Hall symbol of the space group, a different notation from the Hermann-Mauguin symbol the tree picks from
-  - field: cifs[].space_group_IT_number
-    seen: documented
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +space group
-    difference: International Tables number (1-230) of the space group, a numeric code instead of the Hermann-Mauguin symbol
-  - field: materials
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: number of bundles applied
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write counter
-  - field: created
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: created row counts per section
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write counter
-  - field: updated
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: updated row counts per section
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write counter
-  - field: errors
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: failed bundles [{index, material, error}]
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write error
-  - field: lifecycle.object_kind
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: lifecycle kind label of the catalogue object (live 'catalog')
-    key:
-      block: dbrec
-      group: Schemas and catalogue metadata
-      item: +schema identifier
-  - field: lifecycle.version
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: schema version label of the catalogue object (live 'legacy.v1')
-    key:
-      block: dbrec
-      group: Schemas and catalogue metadata
-      item: +schema identifier
-  - field: metadata.django_candidate_tables
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: database table names the record was read from (live ['MOF'])
-    key:
-      block: dbrec
-      group: Schemas and catalogue metadata
-      item: +database table name
-  - field: metadata.source
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: read source of the record (live 'live_db')
-    key:
-      block: dbrec
-      group: Schemas and catalogue metadata
-      item: +database table name
+  - {field: count, seen: both, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: both, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: offset, seen: both, key: {block: dbrec, group: Lists and pagination, item: +page position}}
+  - {field: limit, seen: both, key: {block: dbrec, group: Lists and pagination, item: +page position}}
+  - {field: id, seen: both, key: {block: mat, group: Keys, item: id}}
+  - {field: name, seen: both, key: {block: mat, group: Keys, item: name}}
+  - {field: cif_url, seen: both, key: {block: struct, group: Keys, item: file}}
+  - {field: structural_order, seen: both, key: {block: struct, group: Keys, item: structure kind}}
+  - {field: material_id, seen: both, key: {block: mat, group: Keys, item: id}}
+  - {field: material_backend, seen: both, key: {block: ygs, group: 'Adsorption, mixture rule', item: ideal adsorbed solution theory (IAST)}}
+  - {field: gas_basis, seen: both, key: {block: dset, group: Keys, item: species}}
+  - {field: supports_humid_ternary, seen: both, key: {block: dbrec, group: Schemas and catalogue metadata, item: +reserved field}}
+  - {field: tags, seen: both, key: {block: dbrec, group: Schemas and catalogue metadata, item: +reserved field}}
+  - {field: provenance, seen: both, key: {block: dset, group: Keys, item: +provenance}}
+  - {field: lifecycle, seen: both, key: {block: dbrec, group: Schemas and catalogue metadata, item: +field container}}
+  - {field: metadata, seen: both, key: {block: dbrec, group: Schemas and catalogue metadata, item: +field container}}
+  - {field: source_path, seen: both, key: {block: dbrec, group: Schemas and catalogue metadata, item: +reserved field}}
+  - {field: elements, seen: documented, key: {block: ppure, group: All phases, item: +species content · 1 · per species}}
+  - {field: 'elements[].symbol', seen: documented, key: {block: pval, group: Keys, item: +species}}
+  - {field: 'elements[].name', seen: documented, key: {block: ident, group: Keys, item: name}}
+  - {field: 'elements[].mass_fraction', seen: documented, key: {block: ppure, group: All phases, item: +species content · 1 · per species}, unit: '1'}
+  - {field: _schema, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +schema identifier}}
+  - {field: sections, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}
+  - {field: material, seen: documented, key: {block: dset, group: Keys, item: +material}}
+  - {field: counts, seen: documented, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: cifs, seen: documented, key: {block: struct, group: Crystal, item: CIF}}
+  - {field: isotherms, seen: documented, key: {block: qgs, group: Sorption equilibrium, item: uptake}}
+  - {field: water_kpis, seen: documented, key: {block: qgs, group: Sorption equilibrium, item: uptake}}
+  - {field: carbon_zeopp, seen: documented, key: {block: dT, group: Method, item: '+geometric pore analysis (Connolly, Zeo++)'}}
+  - {field: carbon_zeopp_experimental, seen: documented, key: {block: psol, group: Pore, item: +pore diameter}}
+  - {field: adsorption_singlepoint, seen: documented, key: {block: qgs, group: Sorption equilibrium, item: uptake}}
+  - {field: heat_capacity, seen: documented, key: {block: ppure, group: All phases, item: heat capacity}}
+  - {field: isotherm_h2, seen: documented, key: {block: qgs, group: Sorption equilibrium, item: uptake}}
+  - {field: adsorption_isotherm, seen: documented, key: {block: qgs, group: Sorption equilibrium, item: uptake}}
+  - {field: mofchecker, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +field container}}
+  - {field: zeopp_metrics, seen: documented, key: {block: dT, group: Method, item: '+geometric pore analysis (Connolly, Zeo++)'}}
+  - {field: mof_h2, seen: documented, key: {block: qgs, group: Sorption equilibrium, item: uptake}}
+  - {field: h2_results, seen: documented, key: {block: qgs, group: Sorption equilibrium, item: uptake}}
+  - {field: properties, seen: documented, key: {block: dset, group: Keys, item: values or table or file}}
+  - {field: missing, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: manifest.json, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +stored file}}
+  - {field: 'cifs[].content', seen: documented, key: {block: struct, group: Crystal, item: CIF}}
+  - {field: 'cifs[].filename', seen: documented, key: {block: struct, group: Keys, item: file}}
+  - {field: 'cifs[].file', seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +stored file}}
+  - {field: 'cifs[].md5', seen: documented, key: {block: struct, group: Keys, item: +file checksum}}
+  - {field: 'cifs[].tags', seen: documented, key: {block: dbrec, group: Record identity and references, item: +record label}}
+  - {field: 'cifs[].primary', seen: documented, key: {block: struct, group: Keys, item: file}}
+  - {field: 'cifs[].file_url', seen: documented, key: {block: struct, group: Keys, item: file}}
+  - {field: 'cifs[].cif_url', seen: documented, key: {block: struct, group: Keys, item: file}}
+  - {field: 'cifs[].chemical_formula_descriptive', seen: documented, key: {block: ident, group: Identifiers, item: +formula}}
+  - {field: 'cifs[].chemical_formula', seen: documented, key: {block: ident, group: Identifiers, item: +formula}}
+  - {field: 'cifs[].chemical_formula_sum', seen: documented, key: {block: ident, group: Identifiers, item: +formula}}
+  - {field: 'cifs[].chemical_formula_structural', seen: documented, key: {block: ident, group: Identifiers, item: +formula}}
+  - {field: 'cifs[].chemical_name_common', seen: documented, key: {block: ident, group: Keys, item: name}}
+  - {field: 'cifs[].cell_formula_units_Z', seen: documented, key: {block: struct, group: Crystal, item: +Z · 1}}
+  - {field: 'cifs[].cell_volume', seen: documented, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: 'cifs[].cell_length_a', seen: documented, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: 'cifs[].cell_length_b', seen: documented, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: 'cifs[].cell_length_c', seen: documented, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: 'cifs[].cell_angle_alpha', seen: documented, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: 'cifs[].cell_angle_beta', seen: documented, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: 'cifs[].cell_angle_gamma', seen: documented, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: 'cifs[].symmetry_cell_setting', seen: documented, key: {block: struct, group: Crystal, item: +crystal system}}
+  - {field: 'cifs[].symmetry_space_group_name', seen: documented, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: 'cifs[].symmetry_space_group_name_H_M', seen: documented, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: 'cifs[].symmetry_space_group_name_Hall', seen: documented, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: 'cifs[].symmetry_Int_Tables_number', seen: documented, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: 'cifs[].space_group_name_H_M_alt', seen: documented, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: 'cifs[].space_group_name_Hall', seen: documented, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: 'cifs[].space_group_IT_number', seen: documented, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: materials, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: created, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: updated, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: errors, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: lifecycle.object_kind, seen: live, key: {block: dbrec, group: Schemas and catalogue metadata, item: +schema identifier}}
+  - {field: lifecycle.version, seen: live, key: {block: dbrec, group: Schemas and catalogue metadata, item: +schema identifier}}
+  - {field: metadata.django_candidate_tables, seen: live, key: {block: dbrec, group: Schemas and catalogue metadata, item: +database table name}}
+  - {field: metadata.source, seen: live, key: {block: dbrec, group: Schemas and catalogue metadata, item: +database table name}}

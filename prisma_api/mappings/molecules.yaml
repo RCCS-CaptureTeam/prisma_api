@@ -1,56 +1,14 @@
 endpoint: /api/v2/molecules/
-group: catalog
 views:
-- server_status: live record
-  paths:
-  - /api/v2/molecules/
-  - /api/v2/molecules/{molecule_id}/
-  read:
+- read:
     path: /molecules/
     page: {limit: 500, offset: 0}
     results: results
     table: Molecule
-    filters:
-      material: name
-    row:
-      id: id
-      material: name
-  blocks:
-  - mat
-  organisation_difference: Separate root for adsorbate molecules; the tree keys a molecule as an ordinary material with structure kind molecule.
-  reorganisation_hint: Serve molecules as material records with structural_order (structure kind) molecule, or add a structure kind field to this root.
+    filters: {material: name}
+    row: {id: id, material: name}
   fields:
-  - field: count
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: 'pagination: total number of matching records'
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +record count
-  - field: results
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: 'pagination: page of records'
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +page of records
-  - field: id
-    seen: both
-    relation: close
-    key:
-      block: mat
-      group: Keys
-      item: id
-    difference: integer key of a row of the separate Molecule table (live 1), unique within that table only; the tree id is one key space over all material records, gases included
-  - field: name
-    seen: both
-    relation: exact
-    key:
-      block: mat
-      group: Keys
-      item: name
-    difference: label of the molecule record (e.g. CO2); the tree keys a molecule as a material
+  - {field: count, seen: both, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: both, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: id, seen: both, key: {block: mat, group: Keys, item: id}}
+  - {field: name, seen: both, key: {block: mat, group: Keys, item: name}}

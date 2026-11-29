@@ -20,7 +20,7 @@ the two last agreed. From those, ``check`` tells:
     missing       the linked build is gone            -> push creates a new one
 
 Nothing is overwritten unseen: updates send the design hash last seen and the server refuses
-(409) when the build moved on. The local files are only written by ``pull``.
+(409) when the build moved on. The case and study files are only written by ``pull``.
 
     check(api, case)                    -> Status
     push(api, case, publish=False)      -> link entry (creates or updates the draft; publishes)
@@ -30,11 +30,14 @@ Nothing is overwritten unseen: updates send the design hash last seen and the se
 The inputs of a case can name cloud data instead of a number: ``{"$data": <item address>, ...}`` or
 ``{"$request": {...}}`` (see ``prisma_api.data_access``). ``resolve`` replaces each one by its value
 and writes ``<stem>.resolved.json`` (the case with plain values, which a run reads) and
-``<stem>.lock.json`` (each reference, its value and the cloud rows it came from);
-``lock_changes`` resolves again and lists the references whose value or rows differ from the lock.
+``<stem>.lock.json`` (each reference, its value and the cloud rows it came from). The lock wins:
+while the case, its binding tables and both files are in step, ``resolve`` sends no request, and
+a cloud change is taken only with ``upgrade=True``. ``lock_changes`` resolves again and lists the changes, each with
+its cause (``case`` or ``cloud``).
 
-    resolve(api, case, bindings=None, out=None)       -> lock (writes the two files)
-    lock_changes(api, case, bindings=None, out=None)  -> [{"path", "was", "now"}] (writes nothing)
+    resolve(api, case, bindings=None, out=None, upgrade=False)  -> lock (writes the two files)
+    lock_changes(api, case, bindings=None, out=None)  -> [{"path", "cause", "was", "now"}] (writes nothing)
+    load_resolved(case, out=None)                     -> the resolved case (no request)
 
 Command line (``prisma-case``)::
 
@@ -48,12 +51,15 @@ Command line (``prisma-case``)::
     prisma-case resolve cases/dac_min/dac_min.json --binding bindings.yaml --check
 
 Exit codes: 0 done, 1 error, 2 a decision is needed (run without --yes in a terminal, or pass
---on-conflict). ``resolve --check`` exits 1 when a reference differs from the lock; a reference
-that does not resolve, a missing lock or an unreadable file exits 2.
+--on-conflict). ``resolve`` exits 1 when ``--check`` finds a change or a cloud change stops it
+(take it with ``--upgrade``); a reference that does not resolve, a missing lock, an unreadable
+file or a failed request exits 2.
 """
 from __future__ import annotations
 
 import argparse
+import contextlib
+import functools
 import hashlib
 import json
 import subprocess
@@ -64,6 +70,8 @@ from pathlib import Path
 from typing import Any
 
 import requests
+
+from .data_access import DataAccessError, content_hash, resolve_document
 
 GRAPH_FORMAT = "prisma_v2.flowsheet.process_graph.v6"
 STUDY_KEYS = ("name", "desc", "locs", "time", "scen", "tea", "lca", "kpis", "samp", "group", "systems", "system_name")
@@ -161,9 +169,15 @@ def write_link(case: str | Path, target: str, entry: dict | None) -> Path:
     return path
 
 
+# PrISMa-Platform-v2 JSON layout (2-space indent, ASCII escapes, newline), via a temporary file
 def _write_json(path: Path, doc: dict) -> None:
-    # PrISMa-Platform-v2 case files: 2-space indent, ASCII escapes, trailing newline
-    path.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+    tmp = path.with_suffix(".tmp")
+    try:
+        tmp.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+        tmp.replace(path)
+    except OSError as exc:
+        tmp.unlink(missing_ok=True)
+        raise SyncError(f"cannot write {path}: {exc}") from exc
 
 
 def _git(folder: Path, *args: str) -> str | None:
@@ -479,43 +493,127 @@ def _resolve_inputs(case: str | Path, bindings: dict | str | Path | None) -> tup
     return doc, data
 
 
+class LockChanged(SyncError):
+    """The cloud changed a value of a locked case; nothing was written.
+
+    Attributes:
+        changes: the list of changes, as ``lock_changes`` returns it.
+    """
+
+    def __init__(self, message: str, changes: list[dict]):
+        super().__init__(message)
+        self.changes = changes
+
+
+# lock file, or None when there is none
+def _read_lock(path: Path) -> dict | None:
+    if not path.is_file():
+        return None
+    try:
+        lock = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise SyncError(f"cannot read {path}: {exc}") from exc
+    refs = lock.get("references") if isinstance(lock, dict) else None
+    if not isinstance(refs, list) or not all(
+            isinstance(r, dict) and "path" in r
+            and ("binding" not in r
+                 or isinstance(r.get("reference"), dict) and isinstance(r["reference"].get("binding"), str))
+            for r in refs):
+        raise SyncError(f"{path} is not a lock file: no list of references with a path")
+    return lock
+
+
+# resolved document when the lock and the resolved file are in step with the case document, else None
+def _in_step(doc: dict, lock: dict | None, resolved_path: Path) -> dict | None:
+    if lock is None or lock.get("source_hash") != content_hash(doc) or not resolved_path.is_file():
+        return None
+    try:
+        resolved = json.loads(resolved_path.read_text(encoding="utf-8"))
+    except ValueError:
+        return None
+    return resolved if content_hash(resolved) == lock.get("resolved_hash") else None
+
+
+# whether a JSON value holds a $data or $request key
+def _has_reference(node: Any) -> bool:
+    if isinstance(node, dict):
+        return "$data" in node or "$request" in node or any(_has_reference(v) for v in node.values())
+    return isinstance(node, list) and any(_has_reference(v) for v in node)
+
+
+# value and row hashes of one lock reference, or None
+def _lock_state(ref: dict | None) -> dict | None:
+    if ref is None:
+        return None
+    return {"value": ref.get("value"), "hashes": [r.get("hash") for r in ref.get("rows") or []]}
+
+
+# changes from lock old to lock new; "cloud" when both state the reference, binding and row filters alike
+def _lock_diff(old: dict, new: dict) -> list[dict]:
+    was = {r["path"]: r for r in old["references"]}
+    now = {r["path"]: r for r in new["references"]}
+    changes = []
+    for path in list(was) + [p for p in now if p not in was]:
+        a, b = _lock_state(was.get(path)), _lock_state(now.get(path))
+        if a == b:
+            continue
+        stated = [(r.get("reference"), r.get("binding"), [x.get("filters") for x in r.get("rows") or []])
+                  for r in (was.get(path), now.get(path)) if r is not None]
+        cause = "cloud" if len(stated) == 2 and stated[0] == stated[1] else "case"
+        changes.append({"path": path, "cause": cause, "was": a, "now": b})
+    if old.get("source_hash") != new["source_hash"] and all(c["cause"] == "cloud" for c in changes):
+        changes.append({"path": "", "cause": "case", "was": None, "now": None})
+    return changes
+
+
 def resolve(api, case: str | Path, bindings: dict | str | Path | None = None,
-            out: str | Path | None = None) -> dict:
+            out: str | Path | None = None, upgrade: bool = False) -> dict:
     """Replace each ``$data`` and ``$request`` reference of a case by its value and write the lock.
 
+    The lock wins: while the case, its binding tables and the two files are in step, the lock file
+    is returned and no request is sent; a changed cloud value is written only with ``upgrade``.
+
     Args:
-        api: object of ``prisma_api.init()`` (or a ``PrismaAPIv2``).
+        api: object of ``prisma_api.init()`` (or a ``PrismaAPIv2``); not used when in step.
         case: path of the case JSON.
         bindings: ``{<binding name>: {<model field>: ...}}``, or the path of a JSON or YAML file
             that holds it.
         out: folder of the two files; None writes them beside the case.
+        upgrade: resolve from the cloud and write the two files whatever the lock holds.
 
     Returns:
         The lock: each reference with its JSON pointer, value and rows.
 
     Raises:
-        SyncError: the case or the bindings file cannot be read.
+        SyncError: the case, the bindings file or the lock file cannot be read.
+        LockChanged: a lock file exists, ``upgrade`` is false and a change has the cause
+            ``cloud``; nothing is written.
         prisma_api.data_access.DataAccessError: a reference does not resolve.
+        requests.RequestException: a request fails.
     """
-    from .data_access import resolve_document
-
     doc, binds = _resolve_inputs(case, bindings)
-    resolved, lock = resolve_document(getattr(api, "v2", api), doc, binds)
     resolved_path, lock_path = _resolve_paths(case, out)
+    old = _read_lock(lock_path)
+    names = binds or {}
+    same_bindings = old is not None and all(
+        r["binding"] == names.get(r["reference"]["binding"])
+        for r in old["references"] if "binding" in r)
+    if not upgrade and same_bindings and _in_step(doc, old, resolved_path) is not None:
+        return old
+    resolved, lock = resolve_document(getattr(api, "v2", api), doc, binds)
+    changes = [] if old is None or upgrade else _lock_diff(old, lock)
+    if any(c["cause"] == "cloud" for c in changes):
+        raise LockChanged(f"{case}: a cloud value changed since the lock; nothing written "
+                          f"(take it with prisma-case resolve {case} --upgrade)", changes)
     resolved_path.parent.mkdir(parents=True, exist_ok=True)
     _write_json(resolved_path, resolved)
     _write_json(lock_path, lock)
     return lock
 
 
-# value and row hashes of one lock reference
-def _lock_state(ref: dict) -> dict:
-    return {"value": ref.get("value"), "hashes": [r.get("hash") for r in ref.get("rows") or []]}
-
-
 def lock_changes(api, case: str | Path, bindings: dict | str | Path | None = None,
                  out: str | Path | None = None) -> list[dict]:
-    """References whose value or row hashes differ from the lock file; nothing is written.
+    """Changes between the lock file and a resolve from the cloud; nothing is written.
 
     Args:
         api: object of ``prisma_api.init()`` (or a ``PrismaAPIv2``).
@@ -524,32 +622,50 @@ def lock_changes(api, case: str | Path, bindings: dict | str | Path | None = Non
         out: folder that holds the lock file; None reads it beside the case.
 
     Returns:
-        ``{"path", "was", "now"}`` per changed reference; ``was`` and ``now`` are
-        ``{"value", "hashes"}``, or None for a reference that is only in the lock or only in the case.
+        ``{"path", "cause", "was", "now"}`` per reference whose value or row hashes differ;
+        ``was`` and ``now`` are ``{"value", "hashes"}``, or None for a reference only in one lock.
+        ``cause`` is ``cloud`` when the reference as written, its binding table and its row
+        filters are equal in the two locks, else ``case``; a case change outside its references
+        adds ``{"path": "", "cause": "case", "was": None, "now": None}``.
 
     Raises:
         SyncError: the lock file is missing, does not parse or holds no list of references, or the
             case or bindings cannot be read.
         prisma_api.data_access.DataAccessError: a reference does not resolve.
+        requests.RequestException: a request fails.
     """
-    from .data_access import resolve_document
-
     _, lock_path = _resolve_paths(case, out)
-    if not lock_path.is_file():
+    old = _read_lock(lock_path)
+    if old is None:
         raise SyncError(f"no lock file {lock_path}: run prisma-case resolve first")
-    try:
-        old = json.loads(lock_path.read_text(encoding="utf-8"))
-    except ValueError as exc:
-        raise SyncError(f"cannot read {lock_path}: {exc}") from exc
-    refs = old.get("references") if isinstance(old, dict) else None
-    if not isinstance(refs, list) or not all(isinstance(r, dict) and "path" in r for r in refs):
-        raise SyncError(f"{lock_path} is not a lock file: no list of references with a path")
     doc, binds = _resolve_inputs(case, bindings)
     _, lock = resolve_document(getattr(api, "v2", api), doc, binds)
-    was = {r["path"]: _lock_state(r) for r in refs}
-    now = {r["path"]: _lock_state(r) for r in lock["references"]}
-    return [{"path": p, "was": was.get(p), "now": now.get(p)}
-            for p in list(was) + [p for p in now if p not in was] if was.get(p) != now.get(p)]
+    return _lock_diff(old, lock)
+
+
+def load_resolved(case: str | Path, out: str | Path | None = None) -> dict:
+    """The case document with the values of its lock; no request is sent.
+
+    Args:
+        case: path of the case JSON.
+        out: folder of the two files; None reads them beside the case.
+
+    Returns:
+        The case document when it holds no ``$data`` and no ``$request`` key outside ``study``,
+        else the resolved document.
+
+    Raises:
+        SyncError: the case or the lock file cannot be read, or the lock file and the resolved
+            file are missing or not in step with the case.
+    """
+    doc, _ = _resolve_inputs(case, None)
+    if not _has_reference({k: v for k, v in doc.items() if k != "study"}):
+        return doc
+    resolved_path, lock_path = _resolve_paths(case, out)
+    resolved = _in_step(doc, _read_lock(lock_path), resolved_path)
+    if resolved is None:
+        raise SyncError(f"{resolved_path} is not in step with {case}: run prisma-case resolve {case}")
+    return resolved
 
 
 # ── Command line ──────────────────────────────────────────────────────────────
@@ -596,25 +712,48 @@ def _print_entry(verb: str, entry: dict, args) -> None:
             print(f"  {key.replace('_', ' ')}: {entry[key]}")
 
 
-# one side of a lock change, as text
-def _change_text(state: dict | None, missing: str) -> str:
-    return missing if state is None else repr(state["value"])
+# one lock change, as text
+def _change_text(c: dict) -> str:
+    if c["was"] is None and c["now"] is None:
+        return f"  {c['cause']}: the case changed outside its references"
+    was = "(not in the lock)" if c["was"] is None else repr(c["was"]["value"])
+    now = "(not in the case)" if c["now"] is None else repr(c["now"]["value"])
+    return f"  {c['cause']}: {c['path']}: {was} -> {now}" + (" (rows changed)" if was == now else "")
 
 
-# prisma-case resolve: write the two files, or with --check list the changes against the lock
+# prisma_api object of the resolve verb, made at its first request; its banner goes to stderr
+class _LazyApi:
+    def __init__(self, dev: bool):
+        self.dev = dev
+
+    @functools.cached_property
+    def v2(self):
+        from . import init
+        with contextlib.redirect_stdout(sys.stderr):
+            v2 = init(local_dev=self.dev).v2
+        v2.set_return_format("json")
+        return v2
+
+
+# prisma-case resolve: write the two files, or list the changes (--check, or a cloud change that stops it)
 def _resolve_cli(api, args) -> int:
-    if args.check:
-        changes = lock_changes(api, args.case, args.binding, args.out)
+    changes = None
+    try:
+        if args.check:
+            changes = lock_changes(api, args.case, args.binding, args.out)
+        else:
+            lock = resolve(api, args.case, args.binding, args.out, args.upgrade)
+    except LockChanged as exc:
+        print(exc, file=sys.stderr)
+        changes = exc.changes
+    if changes is not None:
         if args.json:
             print(json.dumps(changes, indent=2))
         else:
             for c in changes:
-                same = c["was"] is not None and c["now"] is not None and c["was"]["value"] == c["now"]["value"]
-                print(f"  {c['path']}: {_change_text(c['was'], '(not in the lock)')} -> "
-                      f"{_change_text(c['now'], '(not in the case)')}" + (" (rows changed)" if same else ""))
-            print(f"{len(changes)} reference(s) differ from the lock" if changes else "in step with the lock")
+                print(_change_text(c))
+            print(f"{len(changes)} change(s) against the lock" if changes else "in step with the lock")
         return 1 if changes else 0
-    lock = resolve(api, args.case, args.binding, args.out)
     resolved_path, lock_path = _resolve_paths(args.case, args.out)
     report = {"done": "resolved", "resolved": str(resolved_path), "lock": str(lock_path),
               "references": len(lock["references"])}
@@ -680,7 +819,9 @@ def main(argv: list[str] | None = None, tool: str = "prisma_api", tool_version: 
     p.add_argument("--binding", help="JSON or YAML file {<binding name>: {<model field>: <item address> | {...}}}")
     p.add_argument("--out", help="Folder of <stem>.resolved.json and <stem>.lock.json (default: beside the case)")
     p.add_argument("--check", action="store_true",
-                   help="Resolve again and list the references that differ from the lock; write nothing")
+                   help="Resolve again and list the changes against the lock; write nothing")
+    p.add_argument("--upgrade", action="store_true",
+                   help="Take the cloud values even when the lock holds others")
     p.add_argument("--dev", action="store_true", help="Local dev server (default: production)")
     p.add_argument("--json", action="store_true", help="Machine-readable output")
     p = sub.add_parser("install-skill", help="Install the /prisma-case Claude Code skill into a folder")
@@ -695,16 +836,19 @@ def main(argv: list[str] | None = None, tool: str = "prisma_api", tool_version: 
             print(exc, file=sys.stderr)
             return 1
         return 0
+    if args.command == "resolve":
+        try:
+            return _resolve_cli(_LazyApi(args.dev), args)
+        except (SyncError, DataAccessError, requests.RequestException) as exc:
+            print(exc, file=sys.stderr)
+            return 2
 
     from . import init
     api = init(local_dev=args.dev)
     v2 = api.v2
     v2.set_return_format("json")
-    from .data_access import DataAccessError
     from .prisma_api_v2 import PrismaConflictError
     try:
-        if args.command == "resolve":
-            return _resolve_cli(api, args)
         if args.command == "list":
             out = v2.list_study_builds(status=args.status, case_id=args.case_id)
             if args.json:
@@ -806,7 +950,7 @@ def main(argv: list[str] | None = None, tool: str = "prisma_api", tool_version: 
                 return 2
             _print_entry("forked", fork(api, args.case, args.study, args.name, args.publish, tool=tool, tool_version=tool_version), args)
             return 0
-    except (SyncError, PrismaConflictError, DataAccessError) as exc:
+    except (SyncError, PrismaConflictError) as exc:
         print(exc, file=sys.stderr)
         return 2
     except requests.HTTPError as exc:

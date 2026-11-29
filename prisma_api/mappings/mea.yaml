@@ -1,178 +1,26 @@
 endpoint: /api/v2/mea/
-group: process
 views:
-- server_status: live record
-  paths:
-  - /api/v2/mea/
-  - /api/v2/mea/{mea_id}/
-  read:
+- read:
     path: /mea/
     page: {limit: 500, offset: 0}
     results: results
     table: MEA
-    row:
-      id: id
-  blocks:
-  - tlev
-  - tlvl
-  - topx
-  - pspec
-  - cond
-  - sener
-  - unit
-  - linf
-  - vsrc
-  organisation_difference: one wide row per MEA reference case (cement, coal, NGCC-onshore) mixing TEA levels, plant performance, utility temperatures and solvent and steel inventory, with units only inside the notes text; ontology splits these into tlvl / topx (TEA), pspec and sener (process), cond / unit / linf (inventory)
-  reorganisation_hint: turn each numeric column into a Value with a units column, and split the row into a reference System (flowsheet) with its TEA and LCA records
+    row: {id: id}
   fields:
-  - field: id
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: cloud row primary key
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +row identifier
-  - field: name
-    seen: both
-    relation: close
-    key:
-      block: tlev
-      group: Keys
-      item: +comparator · system id or scenario_label
-    difference: name of an MEA reference case ('NGCC') in a catalog vs the id of the benchmark or reference system named as comparator of a levelisation basis; live example 'cement' (a TOML section of MEAData.toml)
-  - field: TDC
-    seen: live
-    relation: close
-    key:
-      block: tlvl
-      group: Levels outside Rubin and NETL ladder
-      item: purchased equipment cost (Eq) · currency
-    unit: EUR
-    difference: MEA reference-case cost 'from EBTF template' in EUR (live null for cement); the tree maps v1 TDC to Eq (tlvl Earlier names), but whether the EBTF figure is purchased equipment only is not stated
-  - field: TCR
-    seen: live
-    relation: close
-    key:
-      block: tlvl
-      group: Cost levels, from equipment up
-      item: total overnight cost (TOC) · currency
-    unit: EUR
-    difference: MEA reference capital 'from EBTF template' in EUR; v1 TCR leaves out interest during construction (MEAKPIs.toml CAPEX 'without interest during construction'; tlvl Earlier names 'v1 TCR stops at TOC'), so it is TOC; ontology TCR adds IDC and escalation
-  - field: FixedOPEX
-    seen: live
-    relation: close
-    key:
-      block: topx
-      group: Reported totals
-      item: fixed opex · currency/yr
-    unit: EUR
-    difference: fixed operating cost of the MEA reference case, stated in EUR with no time basis; ontology fixed_opex is per year
-  - field: VariableOPEX
-    seen: live
-    relation: close
-    key:
-      block: topx
-      group: Reported totals
-      item: +variable opex · currency/yr
-    unit: EUR
-    difference: variable operating cost of the MEA reference case, stated in EUR with no time basis; ontology variable_opex is per year at nominal hours
-  - field: CO2_captured
-    seen: live
-    relation: close
-    key:
-      block: pspec
-      group: Keys
-      item: 'annual capacity · Value, rate of a Quantity kind (Study specification · Quantity kind: pick one)'
-    unit: kg/h
-    difference: captured CO2 mass flow of the MEA reference plant in kg/h (v1 scales heat, power and MEA losses by it, pytea2.py:1578-1584) vs the plant capacity Value that refers to capacity_stream, stored in kg/s
-  - field: Power_ccs
-    seen: live
-    relation: close
-    key:
-      block: pspec
-      group: Keys
-      item: +rated power · W
-    unit: MW
-    difference: net electric output of the host power plant with capture in MW (v1 Power_ccs = Power_ref - PowerLoss, utility.py:756) vs the rated power of a plant in W
-  - field: Efficiency_ccs
-    seen: live
-    relation: close
-    key:
-      block: cond
-      group: Performance indicators
-      item: +energy efficiency · 1
-    unit: '%'
-    difference: net electrical efficiency of the host plant with capture (49.90 for NGCC), a whole-plant ratio in percent vs the energy efficiency of one unit as a fraction
-  - field: Temperature_heat
-    seen: live
-    relation: close
-    key:
-      block: sener
-      group: Keys
-      item: +energy temperature low
-    unit: degC
-    difference: single temperature level of the MEA capture unit's heat duty in degC (v1 pairs it with the heat requirement, pytea2.py:1579); the ontology gives low and high of a heat duty, equal for isothermal heat
-  - field: Temperature_cool
-    seen: live
-    relation: close
-    key:
-      block: sener
-      group: Keys
-      item: +energy temperature low
-    unit: degC
-    difference: single temperature level of the MEA capture unit's cooling duty in degC (pytea2.py:1580); the ontology gives low and high of a cooling duty
-  - field: MEA_losses
-    seen: live
-    relation: close
-    key:
-      block: cond
-      group: Amounts and ratios
-      item: +mass ratio · kg/kg · per species, reference in the Value basis
-    unit: kg/t
-    difference: MEA solvent lost per tonne of CO2 captured (kg MEA/t CO2; v1 turns it into a make-up flow kg/h, pytea2.py:1584); the ontology holds make-up as a feed stream, or as a mass_ratio with species MEA and the captured stream as reference
-  - field: MEA_mass_fraction
-    seen: live
-    relation: exact
-    key:
-      block: cond
-      group: State and composition
-      item: +mass fraction · kg/kg · per species
-    unit: kg/kg
-    difference: species MEA named in the field name, the solvent is the mixture; v1 multiplies it by Solvent_inventory to get the MEA mass (pytea2.py:3142)
-  - field: Solvent_Lifetime
-    seen: live
-    relation: exact
-    key:
-      block: unit
-      group: Keys
-      item: +inventory replacement interval · time · per material
-    unit: yr
-    difference: unit years vs time; the material is the solvent; v1 refills the inventory ceil(PlantLifeTime / Solvent_Lifetime) times (pytea2.py:3142-3143)
-  - field: Solvent_inventory
-    seen: live
-    relation: exact
-    key:
-      block: cond
-      group: Amounts and ratios
-      item: +material inventory · kg
-    unit: kg
-    difference: solvent mass held in the MEA capture unit; MEAData.toml labels it '[kg MEA]' but computes it as solvent flow x L/G x residence time and v1 multiplies it by MEA_mass_fraction (pytea2.py:3142), so it is the whole solvent
-  - field: steel_demand
-    seen: live
-    relation: close
-    key:
-      block: linf
-      group: Keys
-      item: +material inventory · Value, Conditions name
-    unit: kg
-    difference: steel mass of the whole MEA capture plant passed to the LCA as MassSteel (pytea2.py:3150-3153) vs the mass of one material installed in one unit operation
-  - field: notes
-    seen: live
-    relation: close
-    key:
-      block: shr
-      group: Free text and labels
-      item: +notes
-    difference: one of several cloud fields folded into this key
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: name, seen: both, key: {block: tlev, group: Keys, item: +comparator · system id or scenario_label}}
+  - {field: TDC, seen: live, key: {block: tlvl, group: Levels outside Rubin and NETL ladder, item: purchased equipment cost (Eq) · currency}, unit: EUR}
+  - {field: TCR, seen: live, key: {block: tlvl, group: 'Cost levels, from equipment up', item: total overnight cost (TOC) · currency}, unit: EUR}
+  - {field: FixedOPEX, seen: live, key: {block: topx, group: Reported totals, item: fixed opex · currency/yr}, unit: EUR}
+  - {field: VariableOPEX, seen: live, key: {block: topx, group: Reported totals, item: +variable opex · currency/yr}, unit: EUR}
+  - {field: CO2_captured, seen: live, key: {block: pspec, group: Keys, item: 'annual capacity · Value, rate of a Quantity kind (Study specification · Quantity kind: pick one)'}, unit: kg/h}
+  - {field: Power_ccs, seen: live, key: {block: pspec, group: Keys, item: +rated power · W}, unit: MW}
+  - {field: Efficiency_ccs, seen: live, key: {block: cond, group: Performance indicators, item: +energy efficiency · 1}, unit: '%'}
+  - {field: Temperature_heat, seen: live, key: {block: sener, group: Keys, item: +energy temperature low}, unit: degC}
+  - {field: Temperature_cool, seen: live, key: {block: sener, group: Keys, item: +energy temperature low}, unit: degC}
+  - {field: MEA_losses, seen: live, key: {block: cond, group: Amounts and ratios, item: '+mass ratio · kg/kg · per species, reference in the Value basis'}, unit: kg/t}
+  - {field: MEA_mass_fraction, seen: live, key: {block: cond, group: State and composition, item: +mass fraction · kg/kg · per species}, unit: kg/kg}
+  - {field: Solvent_Lifetime, seen: live, key: {block: unit, group: Keys, item: +inventory replacement interval · time · per material}, unit: yr}
+  - {field: Solvent_inventory, seen: live, key: {block: cond, group: Amounts and ratios, item: +material inventory · kg}, unit: kg}
+  - {field: steel_demand, seen: live, key: {block: linf, group: Keys, item: '+material inventory · Value, Conditions name'}, unit: kg}
+  - {field: notes, seen: live, key: {block: shr, group: Free text and labels, item: +notes}}

@@ -1,334 +1,48 @@
 endpoint: /api/v2/adsorption-singlepoint/
-group: science
 views:
-- server_status: live record
-  paths:
-  - /api/v2/adsorption-singlepoint/
-  - /api/v2/adsorption-singlepoint/{row_id}/
-  read:
+- read:
     path: /adsorption-singlepoint/
     page: {limit: 500, offset: 0}
     results: results
     table: adsorption_singlepoint
-    filters:
-      material: structure
-      species: component
-    row:
-      id: id
-      material: structure
-      species: component
-  blocks:
-  - dset
-  - qgs
-  - cond
-  - dT
-  - prov
-  - struct
-  - pval
-  - vloc
-  organisation_difference: one row per (structure, mixture, component, T, p) holds a single-point loading (absolute_loading_mol_kg) with its standard error, GCMC sampling diagnostics, charge settings and ingest provenance; the mixture is a text label and its composition one mol_fraction per row
-  reorganisation_hint: store loading as a qgs uptake dataset with amount basis absolute and its SEM as the Value uncertainty; state the mixture as mole_fraction and relative_humidity Condition Values; move charge, Ewald and sampling settings to a simulation-settings record under the theoretical dataset
+    filters: {material: structure, species: component}
+    row: {id: id, material: structure, species: component}
   fields:
-  - field: id
-    seen: both
-    relation: close
-    key:
-      block: dset
-      group: Keys
-      item: id
-    difference: cloud DB row id of one single-point result row
-  - field: structure
-    seen: both
-    relation: exact
-    key:
-      block: dset
-      group: Keys
-      item: +material
-    difference: spelled structure; accepts the MOF pk or exact name, GET nests {id, name}; an unknown name creates a MOF
-  - field: md5
-    seen: both
-    relation: close
-    key:
-      block: dT
-      group: Extra keys
-      item: +structure file used
-    difference: MD5 hash that fingerprints the CIF the computation ran on; the ontology holds a pointer to the structure file, not its hash
-  - field: mixture
-    seen: both
-    relation: close
-    key:
-      block: cond
-      group: State and composition
-      item: mole fraction · mol/mol · per species
-    difference: text label of the gas mixture ('CO2/H2O DCB_adsorption RH=37.3%') naming the species, the test and the relative humidity in one string; the ontology states the composition as one mole_fraction Value per species and RH as relative_humidity
-  - field: mixture_id
-    seen: both
-    relation: close
-    key:
-      block: dset
-      group: Keys
-      item: id
-    difference: string id of the stored mixture test ('wilkins2020-13x-22C-dcb-adsorption-01') that names source, material, temperature and test; the ontology id is the dataset record id and the composition is mole_fraction Values
-  - field: config
-    seen: both
-    relation: close
-    key:
-      block: dT
-      group: Extra keys
-      item: +computation configuration
-    difference: one of several cloud fields folded into this key
-  - field: config_hash
-    seen: both
-    relation: close
-    key:
-      block: dT
-      group: Extra keys
-      item: +computation configuration
-    difference: one of several cloud fields folded into this key
-  - field: component
-    seen: both
-    relation: close
-    key:
-      block: dset
-      group: Keys
-      item: species
-    difference: gas component named by string; the ontology species is a material key
-  - field: temperature_K
-    seen: both
-    relation: exact
-    key:
-      block: cond
-      group: State and composition
-      item: temperature · K
-    unit: K
-    difference: spelled temperature_K, unit K in the name; live 295.15 K is the 22 C named in mixture_id 'wilkins2020-13x-22C-...'; held on the row instead of as a Condition Value
-  - field: pressure_bar
-    seen: both
-    relation: close
-    key:
-      block: cond
-      group: State and composition
-      item: pressure · Pa
-    unit: bar
-    difference: meaning not stated by prisma_api; matched on name; a lookup key on the row; unit bar vs canonical Pa read from the name only (inventory unit null); total vs partial pressure of the mixture not stated
-  - field: run
-    seen: both
-    relation: exact
-    key:
-      block: prov
-      group: Computation run
-      item: +computation run · Computation run record
-  - field: result
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: nested pointer to the AutoPrism result record (id)
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +record reference
-  - field: meta_provenance
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: container of the provenance keys source_repo, source_repo_url, source_repo_semantic_version, source_repo_tag, source_commit_hash, files and files_sha256 that every AutoPrism table upsert shares (prisma_api_src/API_REFERENCE_V2.md:613-621, 625-654); each member key has its item under vsrc Keys (+modelling_software, +modelling_software_repository_url, +modelling_software_version, +modelling_software_tag, +modelling_software_commit, +run_files, +run_files_sha256), where the members of the mofchecker and adsorption-singlepoint rows are placed
-    key:
-      block: dbrec
-      group: Schemas and catalogue metadata
-      item: +field container
-  - field: component_label
-    seen: live
-    relation: close
-    key:
-      block: dset
-      group: Keys
-      item: species
-    difference: display label of the gas component ('CO2') beside component; meaning not stated; matched on name; the ontology species is a material key
-  - field: mol_fraction
-    seen: live
-    relation: exact
-    key:
-      block: cond
-      group: State and composition
-      item: mole fraction · mol/mol · per species
-    unit: mol/mol
-    difference: mole fraction of the row component (CO2, 0.9903) in the mixture of the row; one per row instead of one Value per species
-  - field: framework_charge_origin
-    seen: live
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +atomic partial charges
-    difference: where the framework partial charges came from (null in the live row); meaning not stated; matched on name; the ontology holds the charges, not their origin
-  - field: framework_cif_has_atom_site_charge
-    seen: live
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +atomic partial charges
-    difference: flag whether the CIF carries atom-site charges (null in the live row); meaning not stated; matched on name; the ontology holds the charges themselves
-  - field: charge_method
-    seen: live
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +atomic partial charges
-    difference: method that assigned the partial charges (null in the live row); meaning not stated; matched on name; the ontology holds the charges, not the charge-assignment method
-  - field: ewald_precision
-    seen: live
-    relation: exact
-    key:
-      block: dT
-      group: Extra keys
-      item: +Ewald summation precision
-  - field: component_is_charged
-    seen: live
-    relation: close
-    key:
-      block: dT
-      group: Extra keys
-      item: +force field or functional
-    difference: flag whether the gas model carries point charges (null in the live row); meaning not stated; matched on name; part of the force field, which the ontology names but does not detail
-  - field: component_charge_origin
-    seen: live
-    relation: close
-    key:
-      block: dT
-      group: Extra keys
-      item: +force field or functional
-    difference: where the gas-model charges came from (null in the live row); meaning not stated; matched on name
-  - field: absolute_loading_mol_kg
-    seen: live
-    relation: exact
-    key:
-      block: qgs
-      group: Sorption equilibrium
-      item: uptake
-    unit: mol/kg
-    difference: spelled absolute_loading_mol_kg, unit mol/kg in the name; amount basis absolute from the name (pick +absolute); one point per row; null in the live (experimental) row
-  - field: loading_sem_mol_kg
-    seen: live
-    relation: close
-    key:
-      block: pval
-      group: Keys
-      item: +uncertainty
-    unit: mol/kg
-    difference: standard error of the mean of the loading, unit mol/kg in the name (null in the live row); the ontology uncertainty is a printed spread without the statistic named
-  - field: loading_rel_sem
-    seen: live
-    relation: close
-    key:
-      block: pval
-      group: Keys
-      item: +uncertainty
-    difference: relative standard error of the loading (null in the live row); meaning not stated; matched on name; the ontology uncertainty is an absolute spread without the statistic named
-  - field: sampling_converged
-    seen: live
-    relation: exact
-    key:
-      block: dT
-      group: Extra keys
-      item: +sampling converged
-  - field: sampling_passes
-    seen: live
-    relation: exact
-    key:
-      block: dT
-      group: Extra keys
-      item: +sampling passes
-  - field: sampling_cycle_multiplier
-    seen: live
-    relation: exact
-    key:
-      block: dT
-      group: Extra keys
-      item: +sampling cycle multiplier
-  - field: avg_number_of_molecules
-    seen: live
-    relation: close
-    key:
-      block: qgs
-      group: Sorption equilibrium
-      item: uptake
-    difference: mean number of adsorbed molecules in the simulation box (null in the live row); meaning not stated; matched on name; an amount per simulation cell, not per mass of solid
-  - field: provenance
-    seen: live
-    relation: close
-    key:
-      block: dset
-      group: Keys
-      item: +provenance
-    difference: integer FK (2) to a cloud provenance row whose content the record does not show; the ontology pointer goes to a Provenance record of source, locator and how recorded
-  - field: meta_provenance.source_repo
-    seen: live
-    relation: close
-    key:
-      block: vsrc
-      group: Keys
-      item: +modelling software
-    difference: 'The cloud field names the repository of the program that wrote the row (API_REFERENCE_V2.md:629-631: the calling program''s repository, not prisma_api); on the live row it is ''PrISMa_Platform'' on Wilkins 2020 experimental data, so it can name the loading code rather than the code that computed the value. +modelling_software names the simulator or code of a modelling source (tree vsrc-provenance-source.yaml:20); the repository URL, version, tag and commit sit in the +modelling_software_* keys of the same group.'
-  - field: meta_provenance.source_repo_url
-    seen: live
-    relation: exact
-    key:
-      block: vsrc
-      group: Keys
-      item: +modelling software repository url
-  - field: meta_provenance.source_repo_semantic_version
-    seen: live
-    relation: exact
-    key:
-      block: vsrc
-      group: Keys
-      item: +modelling software version
-  - field: meta_provenance.source_repo_tag
-    seen: live
-    relation: exact
-    key:
-      block: vsrc
-      group: Keys
-      item: +modelling software tag
-  - field: meta_provenance.source_commit_hash
-    seen: live
-    relation: exact
-    key:
-      block: vsrc
-      group: Keys
-      item: +modelling software commit
-  - field: meta_provenance.files
-    seen: live
-    relation: close
-    key:
-      block: vloc
-      group: Keys
-      item: document file
-    difference: list of the repository data files the row was loaded from (contents not shown in the live record); the ontology where names the main or SI file of the source document
-  - field: meta_provenance.files_sha256
-    seen: live
-    relation: exact
-    key:
-      block: vsrc
-      group: Keys
-      item: +run files sha256
-  - field: meta_provenance.created_at
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: time the provenance row was made
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: meta_provenance.created_by
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: integer FK of the cloud user who made it
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +record author
+  - {field: id, seen: both, key: {block: dset, group: Keys, item: id}}
+  - {field: structure, seen: both, key: {block: dset, group: Keys, item: +material}}
+  - {field: md5, seen: both, key: {block: dT, group: Extra keys, item: +structure file used}}
+  - {field: mixture, seen: both, key: {block: cond, group: State and composition, item: mole fraction · mol/mol · per species}}
+  - {field: mixture_id, seen: both, key: {block: dset, group: Keys, item: id}}
+  - {field: config, seen: both, key: {block: dT, group: Extra keys, item: +computation configuration}}
+  - {field: config_hash, seen: both, key: {block: dT, group: Extra keys, item: +computation configuration}}
+  - {field: component, seen: both, key: {block: dset, group: Keys, item: species}}
+  - {field: temperature_K, seen: both, key: {block: cond, group: State and composition, item: temperature · K}, unit: K}
+  - {field: pressure_bar, seen: both, key: {block: cond, group: State and composition, item: pressure · Pa}, unit: bar}
+  - {field: run, seen: both, key: {block: prov, group: Computation run, item: +computation run · Computation run record}}
+  - {field: result, seen: both, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: meta_provenance, seen: both, key: {block: dbrec, group: Schemas and catalogue metadata, item: +field container}}
+  - {field: component_label, seen: live, key: {block: dset, group: Keys, item: species}}
+  - {field: mol_fraction, seen: live, key: {block: cond, group: State and composition, item: mole fraction · mol/mol · per species}, unit: mol/mol}
+  - {field: framework_charge_origin, seen: live, key: {block: struct, group: Crystal, item: +atomic partial charges}}
+  - {field: framework_cif_has_atom_site_charge, seen: live, key: {block: struct, group: Crystal, item: +atomic partial charges}}
+  - {field: charge_method, seen: live, key: {block: struct, group: Crystal, item: +atomic partial charges}}
+  - {field: ewald_precision, seen: live, key: {block: dT, group: Extra keys, item: +Ewald summation precision}}
+  - {field: component_is_charged, seen: live, key: {block: dT, group: Extra keys, item: +force field or functional}}
+  - {field: component_charge_origin, seen: live, key: {block: dT, group: Extra keys, item: +force field or functional}}
+  - {field: absolute_loading_mol_kg, seen: live, key: {block: qgs, group: Sorption equilibrium, item: uptake}, unit: mol/kg}
+  - {field: loading_sem_mol_kg, seen: live, key: {block: pval, group: Keys, item: +uncertainty}, unit: mol/kg}
+  - {field: loading_rel_sem, seen: live, key: {block: pval, group: Keys, item: +uncertainty}}
+  - {field: sampling_converged, seen: live, key: {block: dT, group: Extra keys, item: +sampling converged}}
+  - {field: sampling_passes, seen: live, key: {block: dT, group: Extra keys, item: +sampling passes}}
+  - {field: sampling_cycle_multiplier, seen: live, key: {block: dT, group: Extra keys, item: +sampling cycle multiplier}}
+  - {field: avg_number_of_molecules, seen: live, key: {block: qgs, group: Sorption equilibrium, item: uptake}}
+  - {field: provenance, seen: live, key: {block: dset, group: Keys, item: +provenance}}
+  - {field: meta_provenance.source_repo, seen: live, key: {block: vsrc, group: Keys, item: +modelling software}}
+  - {field: meta_provenance.source_repo_url, seen: live, key: {block: vsrc, group: Keys, item: +modelling software repository url}}
+  - {field: meta_provenance.source_repo_semantic_version, seen: live, key: {block: vsrc, group: Keys, item: +modelling software version}}
+  - {field: meta_provenance.source_repo_tag, seen: live, key: {block: vsrc, group: Keys, item: +modelling software tag}}
+  - {field: meta_provenance.source_commit_hash, seen: live, key: {block: vsrc, group: Keys, item: +modelling software commit}}
+  - {field: meta_provenance.files, seen: live, key: {block: vloc, group: Keys, item: document file}}
+  - {field: meta_provenance.files_sha256, seen: live, key: {block: vsrc, group: Keys, item: +run files sha256}}
+  - {field: meta_provenance.created_at, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: meta_provenance.created_by, seen: live, key: {block: dbrec, group: Record identity and references, item: +record author}}

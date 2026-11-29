@@ -1,56 +1,14 @@
 endpoint: /api/v2/constants/
-group: process
 views:
-- server_status: live record
-  paths:
-  - /api/v2/constants/
-  - /api/v2/constants/{const_id}/
-  read:
+- read:
     path: /constants/
     page: {limit: 500, offset: 0}
     results: results
     table: Constant
-    filters:
-      quantity: param
-    row:
-      id: id
-      quantity: param
-  blocks:
-  - pval
-  organisation_difference: param / value / units table mixing universal constants, reference states and per-species heat capacities; ontology has no constants block, a heat capacity is a Pure phase property Value with species and basis
-  reorganisation_hint: split per-species heat capacities into Pure phase properties heat_capacity Values with species and Value basis, leave universal constants to the units library
+    filters: {quantity: param}
+    row: {id: id, quantity: param}
   fields:
-  - field: id
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: cloud row primary key
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +row identifier
-  - field: param
-    seen: both
-    relation: close
-    key:
-      block: pval
-      group: Keys
-      item: +quantity
-    difference: 'name of a row of v1 ConstantData.toml: universal constants (rho_gas_const), reference states (press_atm, temp_ref) and per-species molar heat capacities (live ''cp_CH4'' 36.16 J/(mol·K)) vs the quantity of a Value; the ontology has no constants block, a heat capacity is Pure phase properties heat_capacity'
-  - field: value
-    seen: both
-    relation: exact
-    key:
-      block: pval
-      group: Keys
-      item: value
-    unit_note: value of the units field in the same row
-    unit_field: units
-  - field: units
-    seen: both
-    relation: exact
-    key:
-      block: pval
-      group: Keys
-      item: unit
-    difference: spelling units vs unit
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: param, seen: both, key: {block: pval, group: Keys, item: +quantity}}
+  - {field: value, seen: both, key: {block: pval, group: Keys, item: value}, unit_field: units}
+  - {field: units, seen: both, key: {block: pval, group: Keys, item: unit}}

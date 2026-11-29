@@ -1,119 +1,21 @@
 endpoint: /api/v2/scenarios/
-group: cases_outputs
 views:
-- server_status: live record
-  paths:
-  - /api/v2/scenarios/
-  - /api/v2/scenarios/{scenario_id}/
-  read:
+- read:
     path: /scenarios/
     page: {limit: 500, offset: 0}
     results: results
     table: Scenario
-    filters:
-      scenario_label: name
-    row:
-      id: id
-      scenario_label: name
-  blocks:
-  - pstudy
-  - unit
-  - vhow
-  organisation_difference: scenario rows under a CaseStudy, typed 'Simulated', named case + process-conditions set, tagged with an ingest batch; the ontology has one label level (scenario_label), records simulation as a Provenance How obtained pick and attaches conditions to units and steps
-  reorganisation_hint: replace the type string by a How obtained pick, keep batch as provenance, and expose the process-conditions set as unit or step conditions
+    filters: {scenario_label: name}
+    row: {id: id, scenario_label: name}
   fields:
-  - field: count
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: list envelope total; pagination bookkeeping
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +record count
-  - field: results
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: list envelope container of the page of records
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +page of records
-  - field: id
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: cloud row primary key; the ontology record ids are its own, not the cloud PK
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +row identifier
-  - field: name
-    seen: both
-    relation: close
-    key:
-      block: pstudy
-      group: Keys
-      item: scenario label
-    difference: cloud scenario name under a case study (example baseline_2030); the ontology has one label level, the scenario / case within one study, so case and scenario collapse onto scenario_label; live 'DAC_endurance_UK2030-SSP2-PkBudg1150_heatpump_80-TVSA01_150' is the CaseStudy name plus the process-conditions set
-  - field: print_name
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: display name of the scenario (example 'Baseline 2030'), a second spelling of name
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +record label
-  - field: type
-    seen: both
-    relation: close
-    key:
-      block: vhow
-      group: 'How obtained: pick one'
-      item: theoretical
-    difference: cloud scenario type, live value 'Simulated' (the documentation example is 'TEA'); the ontology records how a value was obtained by the Provenance How obtained pick, where a value from a process model or simulation is theoretical; the cloud types the whole scenario, and its list of values is not stated
-  - field: case_study_id
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: cloud integer foreign key of the parent CaseStudy; a foreign-key integer is bookkeeping; the ontology names the referenced record by its own key or label (pstudy scenario_label, kept in also_close)
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +record reference
-  - field: case_study_name
-    seen: both
-    relation: close
-    key:
-      block: pstudy
-      group: Keys
-      item: scenario label
-    difference: cloud parent case-study name of the scenario; the ontology holds one scenario / case label per Study specification; live value is a cases-root CaseStudy name, not a case-studies-root name
-  - field: process_conditions
-    seen: documented
-    relation: close
-    key:
-      block: unit
-      group: Keys
-      item: +operating conditions
-    difference: cloud process-conditions set name on the scenario detail; the ontology attaches conditions to each unit or step, not as a named set on the scenario
-  - field: process_conditions_id
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: cloud integer foreign key of the process-conditions set; a foreign-key integer is bookkeeping; the ontology names the referenced record by its own key or label (unit +operating_conditions, kept in also_close)
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +record reference
-  - field: batch
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: cloud label of the result batch the scenario was ingested from (live 'dac_cases_Apr26'); the screening-outputs ingest lays result files out by batch
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +record label
+  - {field: count, seen: both, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: documented, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: name, seen: both, key: {block: pstudy, group: Keys, item: scenario label}}
+  - {field: print_name, seen: both, key: {block: dbrec, group: Record identity and references, item: +record label}}
+  - {field: type, seen: both, key: {block: vhow, group: 'How obtained: pick one', item: theoretical}}
+  - {field: case_study_id, seen: both, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: case_study_name, seen: both, key: {block: pstudy, group: Keys, item: scenario label}}
+  - {field: process_conditions, seen: documented, key: {block: unit, group: Keys, item: +operating conditions}}
+  - {field: process_conditions_id, seen: documented, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: batch, seen: live, key: {block: dbrec, group: Record identity and references, item: +record label}}

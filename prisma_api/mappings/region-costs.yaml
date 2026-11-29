@@ -1,135 +1,22 @@
 endpoint: /api/v2/region-costs/
-group: tea_lca
 views:
-- server_status: empty table
-  paths:
-  - /api/v2/region-costs/
-  - /api/v2/region-costs/{rc_id}/
-  read:
+- read:
     path: /region-costs/
     page: {limit: 500, offset: 0}
     results: results
-    filters:
-      price_year: year
-    row:
-      id: id
-      location.country: region
-      price_year: Year
-  blocks:
-  - tprc
-  - tpb
-  - pval
-  - vsrc
-  organisation_difference: flattened row of region, name, value, unit and year; the ontology splits it into a price record, a price basis with its Location record and price year, and a Value with its unit; the production table is empty, so the mapping rests on the documentation only
-  reorganisation_hint: split the row into a price record, a price basis (price year, ISO 4217 currency, Location record) and a Value with its unit, with the currency taken out of the unit string
+    filters: {price_year: year}
+    row: {id: id, location.country: region, price_year: Year}
   fields:
-  - field: id
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: cloud row primary key; the ontology record ids are its own, not the cloud PK
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +row identifier
-  - field: Name
-    seen: documented
-    relation: close
-    key:
-      block: tprc
-      group: Keys
-      item: +id
-    difference: cloud unique human-readable record name that encodes region, commodity and year (example 'GB_electricity_2030'); the ontology id carries no meaning and the priced commodity is a separate key
-  - field: region
-    seen: documented
-    relation: close
-    key:
-      block: tpb
-      group: Location record
-      item: +country · ISO 3166-1 alpha-2 code
-    difference: cloud gives an inline region code on the cost row ('region code in read rows', standard not stated, example GB); the ontology holds the ISO 3166-1 alpha-2 country code in the Location record the price basis names
-  - field: Region
-    seen: documented
-    relation: close
-    key:
-      block: tpb
-      group: Keys
-      item: +location · Location record id (Location record of this block)
-    difference: cloud write payload carries the region row PK; the ontology names a Location record id from the price basis
-  - field: Units
-    seen: documented
-    relation: close
-    key:
-      block: pval
-      group: Keys
-      item: unit
-    difference: meaning not stated by prisma_api; matched on name; the cloud unit string carries the currency inline (examples '£/kWh', '£/GJ', 'EUR_per_MWh'), the ontology unit of a money Value resolves its currency through the ISO 4217 currency of the price basis
-  - field: Unit
-    seen: documented
-    relation: close
-    key:
-      block: pval
-      group: Keys
-      item: unit
-    difference: meaning not stated by prisma_api; matched on name; spelling variant of Units used only in the curl upsert example
-  - field: Value
-    seen: documented
-    relation: close
-    key:
-      block: tprc
-      group: Keys
-      item: price
-    unit_note: £/kWh
-    unit_field: Units
-    difference: cloud per-region cost of a utility or energy commodity (example 0.18 for electricity); the ontology price record prices a material with lot, incoterm, VAT and observation kind, none of which the cloud row carries
-  - field: Year
-    seen: documented
-    relation: close
-    key:
-      block: tpb
-      group: Keys
-      item: price year · calendar year; a period is its low and high
-    difference: meaning not stated by prisma_api; the example 2030 may be a projection year rather than a price year; the ontology price_year is the year the money values are expressed in, and a target or scenario year is assessment_year of the study specification
-  - field: Description
-    seen: documented
-    relation: close
-    key:
-      block: shr
-      group: Free text and labels
-      item: +description
-    difference: one of several cloud fields folded into this key
-  - field: Reference
-    seen: documented
-    relation: close
-    key:
-      block: vsrc
-      group: Keys
-      item: +source bibliographic id
-    difference: cloud Reference row PK in the write payload; the ontology names a Source record by bibliographic id
-  - field: created
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: PUT upsert response bookkeeping, not a record attribute
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write counter
-  - field: updated
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: PUT upsert response bookkeeping, not a record attribute
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write counter
-  - field: errors
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: PUT upsert response bookkeeping, not a record attribute
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write error
+  - {field: id, seen: documented, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: Name, seen: documented, key: {block: tprc, group: Keys, item: +id}}
+  - {field: region, seen: documented, key: {block: tpb, group: Location record, item: +country · ISO 3166-1 alpha-2 code}}
+  - {field: Region, seen: documented, key: {block: tpb, group: Keys, item: +location · Location record id (Location record of this block)}}
+  - {field: Units, seen: documented, key: {block: pval, group: Keys, item: unit}}
+  - {field: Unit, seen: documented, key: {block: pval, group: Keys, item: unit}}
+  - {field: Value, seen: documented, key: {block: tprc, group: Keys, item: price}, unit_field: Units}
+  - {field: Year, seen: documented, key: {block: tpb, group: Keys, item: price year · calendar year; a period is its low and high}}
+  - {field: Description, seen: documented, key: {block: shr, group: Free text and labels, item: +description}}
+  - {field: Reference, seen: documented, key: {block: vsrc, group: Keys, item: +source bibliographic id}}
+  - {field: created, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: updated, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: errors, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}

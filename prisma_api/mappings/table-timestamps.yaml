@@ -1,342 +1,40 @@
 endpoint: /api/v2/table-timestamps/
-group: catalog
 views:
-- server_status: live record
-  paths:
-  - /api/v2/table-timestamps/
-  blocks: []
-  organisation_difference: One object of last-write timestamps keyed by database table name; pure server bookkeeping, no ontology counterpart.
-  fields:
-  - field: timestamps
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: object of last-write timestamps keyed by database table name (36 tables in the live response)
-    key:
-      block: dbrec
-      group: Schemas and catalogue metadata
-      item: +field container
-  - field: timestamps.MOF
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table MOF
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.Water_KPIs
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table Water_KPIs
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.Carbon_Isotherm
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table Carbon_Isotherm
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.Carbon_ZeoPP
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table Carbon_ZeoPP
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.Carbon_ZeoPP_Experimental
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table Carbon_ZeoPP_Experimental
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.Molecule
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table Molecule
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.Reference
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table Reference
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.Sink
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table Sink
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.Source
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table Source
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.Subsystem
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table Subsystem
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.Transport
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table Transport
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.TransportScenario
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table TransportScenario
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.ProcessConditions
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table ProcessConditions
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.Property
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table Property
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.ContactorConfiguration
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table ContactorConfiguration
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.ProcessConfiguration
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table ProcessConfiguration
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.Utility
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table Utility
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.Region
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table Region
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.CaseStudy
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table CaseStudy
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.Equipment
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table Equipment
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.EquipmentCost
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table EquipmentCost
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.Cost_Indices
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table Cost_Indices
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.Constant
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table Constant
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.MEA
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table MEA
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.MEA_KPI
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table MEA_KPI
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.EconomicData
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table EconomicData
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.Scenario
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table Scenario
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.ScreeningSummary
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table ScreeningSummary
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.CIF
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table CIF
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.adsorption_singlepoint
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table adsorption_singlepoint
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.heat_capacity
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table heat_capacity
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.isotherm_H2
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table isotherm_H2
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.mofchecker
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table mofchecker
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.zeopp_metrics
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table zeopp_metrics
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.ComputationRun
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table ComputationRun
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: timestamps.OutputKpi
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: last-write timestamp of database table OutputKpi
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
+- fields:
+  - {field: timestamps, seen: live, key: {block: dbrec, group: Schemas and catalogue metadata, item: +field container}}
+  - {field: timestamps.MOF, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Water_KPIs, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Carbon_Isotherm, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Carbon_ZeoPP, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Carbon_ZeoPP_Experimental, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Molecule, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Reference, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Sink, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Source, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Subsystem, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Transport, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.TransportScenario, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.ProcessConditions, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Property, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.ContactorConfiguration, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.ProcessConfiguration, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Utility, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Region, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.CaseStudy, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Equipment, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.EquipmentCost, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Cost_Indices, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Constant, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.MEA, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.MEA_KPI, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.EconomicData, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Scenario, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.ScreeningSummary, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.CIF, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.adsorption_singlepoint, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.heat_capacity, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.isotherm_H2, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.mofchecker, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.zeopp_metrics, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.ComputationRun, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.OutputKpi, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}

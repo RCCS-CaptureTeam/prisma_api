@@ -1,132 +1,22 @@
 endpoint: /api/v2/scopes/
-group: catalog
 views:
-- server_status: live record
-  paths:
-  - /api/v2/scopes/
-  - /api/v2/scopes/{scope_id}/
-  read:
+- read:
     path: /scopes/
     page: {limit: 500, offset: 0}
     results: results
-    filters:
-      scenario_label: name
-    row:
-      id: id
-      scenario_label: name
-  blocks:
-  - pstudy
-  organisation_difference: Scope rows linked to a screening analysis and a case study by name and id; the tree Study specification has a scenario label but no study or analysis name.
-  reorganisation_hint: Add study and analysis name items to pstudy in the ontology, or link scopes to a Study specification record instead of carrying names.
+    filters: {scenario_label: name}
+    row: {id: id, scenario_label: name}
   fields:
-  - field: count
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: 'pagination: total number of matching records'
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +record count
-  - field: results
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: 'pagination: page of records'
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +page of records
-  - field: id
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: scope primary key
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +row identifier
-  - field: name
-    seen: both
-    relation: close
-    key:
-      block: pstudy
-      group: Keys
-      item: scenario label
-    difference: name of a Scope row (live 'dac_min — scope') linked to a screening analysis, as a label within a study; meaning not stated in the inventory
-  - field: description
-    seen: both
-    relation: close
-    key:
-      block: shr
-      group: Free text and labels
-      item: +description
-    difference: one of several cloud fields folded into this key
-  - field: screening_analysis_id
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: foreign key of the screening analysis
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +record reference
-  - field: screening_analysis_name
-    seen: both
-    relation: close
-    key:
-      block: pstudy
-      group: Keys
-      item: scenario label
-    difference: Copy of the name of the screening analysis a Scope record links to (live 'dac_min'), carried beside the link screening_analysis_id (prisma_api_src/integration/prisma_cloud/API_reference_V2_raw.md:473-474). The name of the screening analysis itself, case-studies.screening_analyses.name, and scopes.name are already mapped close to scenario_label (PrISMa-2/ontology-wt/src/ontology/csv/mappings_prisma_api.csv); the scope row holds a denormalised copy, the same way scopes.case_study_name copies +study_label.
-  - field: case_study_id
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: foreign key of the case study
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +record reference
-  - field: case_study_name
-    seen: both
-    relation: close
-    key:
-      block: pstudy
-      group: Keys
-      item: +study label
-    difference: Copy of the name of the case study a Scope record links to (live 'DAC_MIN'), carried beside the link case_study_id; +study_label is the label of the study itself (tree pstudy-study-specification.yaml:68, for case-studies.name). The scope row holds it as a denormalised copy, not as its own label.
-  - field: created_by
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: row author
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +record author
-  - field: created_at
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: row timestamp
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: updated_at
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: row timestamp
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: scope
-    seen: both
-    relation: exact
-    key:
-      block: pstudy
-      group: Keys
-      item: +case study scope
+  - {field: count, seen: both, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: both, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: name, seen: both, key: {block: pstudy, group: Keys, item: scenario label}}
+  - {field: description, seen: both, key: {block: shr, group: Free text and labels, item: +description}}
+  - {field: screening_analysis_id, seen: both, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: screening_analysis_name, seen: both, key: {block: pstudy, group: Keys, item: scenario label}}
+  - {field: case_study_id, seen: both, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: case_study_name, seen: both, key: {block: pstudy, group: Keys, item: +study label}}
+  - {field: created_by, seen: both, key: {block: dbrec, group: Record identity and references, item: +record author}}
+  - {field: created_at, seen: both, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: updated_at, seen: both, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: scope, seen: both, key: {block: pstudy, group: Keys, item: +case study scope}}

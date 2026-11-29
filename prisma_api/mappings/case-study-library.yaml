@@ -1,567 +1,65 @@
 endpoint: /api/v2/case-study-library/
-group: cases_outputs
 views:
-- server_status: not queried
-  paths:
-  - /api/v2/case-study-library/bundle/
-  - /api/v2/case-study-library/bundle/upsert/
-  - /api/v2/case-study-library/sync-runs/
-  - /api/v2/case-study-library/sync-runs/latest/
-  - /api/v2/case-study-library/stale/
-  blocks:
-  - vsrc
-  - ttea
-  - pbnd
-  - tpb
-  - linv
-  - lca
-  - ltrn
-  - unit
-  - tesc
-  - tlev
-  - pstudy
-  - pspec
-  organisation_difference: '/api/v2/case-study-library/bundle/: one export document of shared library tables in dependency order, referenced by natural key; the ontology keeps no shared catalogues: each section maps onto a record type of a different layer, or onto picks inside them | /api/v2/case-study-library/bundle/upsert/: cloud write protocol (request envelope, provenance of the composing package, write report); no ontology block corresponds | /api/v2/case-study-library/sync-runs/, /api/v2/case-study-library/sync-runs/latest/: sync history of the library, cloud bookkeeping; no ontology block corresponds | /api/v2/case-study-library/stale/: review list of records whose upstream files were deleted, cloud bookkeeping; no ontology block corresponds'
-  reorganisation_hint: publish units and node schemas per section and expand the named shared sets (process conditions, configurations) into per-unit conditions; the sync bookkeeping needs no ontology counterpart
-  fields:
-  - field: _schema
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'document schema id of the cloud exchange format | other documented path: /api/v2/case-study-library/bundle/upsert/: none/bookkeeping - document schema id of the cloud exchange format ; /api/v2/case-study-library/bundle/upsert/: none/bookkeeping - document schema id of the cloud exchange format'
-    key:
-      block: dbrec
-      group: Schemas and catalogue metadata
-      item: +schema identifier
-  - field: references
-    seen: documented
-    relation: close
-    key:
-      block: vsrc
-      group: Keys
-      item: +source bibliographic id
-    difference: cloud section of reference records (Name, Doi, Url, Description, Year per the catalog inventory); the ontology holds a bibliographic id per Source record
-  - field: economic_data
-    seen: documented
-    relation: close
-    key:
-      block: pbnd
-      group: Plant keys now boundary streams
-      item: ambient_conditions → state and composition of the air fed
-    difference: cloud section of the Ambient_Parameters / EconomicData table (Name, Value, Units, Description rows; examples ambient_T_K 288.15 K, units K, Pa, %); the ontology carries ambient state as the state and composition of the air feed boundary stream (a mapping-note item with no definition), not as a shared parameter table
-  - field: sources
-    seen: documented
-    relation: close
-    key:
-      block: pbnd
-      group: Plant keys now boundary streams
-      item: 'co2_source → feed stream: material + state'
-    difference: 'cloud section of named CO2 source records; the ontology has no source catalogue: the source is the feed boundary stream, its material and state'
-  - field: sinks
-    seen: documented
-    relation: close
-    key:
-      block: pbnd
-      group: Plant keys now boundary streams
-      item: sink → product stream to the storage system
-    difference: 'cloud section of named sink records; the ontology has no sink catalogue: the sink is the product stream to the storage system'
-  - field: regions
-    seen: documented
-    relation: close
-    key:
-      block: pspec
-      group: Keys
-      item: +location · Location record id (Price basis · Location record)
-    difference: cloud section of region records (code, name, coordinates); the ontology holds each place as a Location record named by the location key of a record
-  - field: utilities
-    seen: documented
-    relation: close
-    key:
-      block: linv
-      group: Keys
-      item: +background supplies · Background supply records
-    difference: 'cloud section of utility catalogue rows linked to case studies; the ontology keeps no utility catalogue: each background energy supply is a Background supply record of the inventory and a boundary stream pick'
-  - field: subsystems
-    seen: documented
-    relation: close
-    key:
-      block: lca
-      group: Keys
-      item: +systems · system ids
-    difference: cloud section of subsystem catalogue rows (e.g. a DAC capture subsystem) with GFK properties; the ontology lists the systems of the study by id, each a System (flowsheet) record
-  - field: transport_scenarios
-    seen: documented
-    relation: close
-    key:
-      block: ltrn
-      group: Keys
-      item: +transport mode
-    difference: cloud section of transport scenario rows whose label bundles mode and distance; the ontology splits a leg into transport_mode and length, with no scenario record
-  - field: transports
-    seen: documented
-    relation: close
-    key:
-      block: ltrn
-      group: Keys
-      item: +transport mode
-    difference: cloud section of transport catalogue rows (id, name; example 'Ship'); the ontology picks the means of transport per Transport leg record, with no transport catalogue
-  - field: process_conditions
-    seen: documented
-    relation: close
-    key:
-      block: unit
-      group: Keys
-      item: +operating conditions
-    difference: cloud section of named process-condition sets (e.g. TVSA01) with parameter properties; the ontology attaches conditions to each unit or step, not as a shared named set
-  - field: contactor_configurations
-    seen: documented
-    relation: close
-    key:
-      block: unit
-      group: Keys
-      item: +design parameters
-    difference: cloud section of named contactor configurations (e.g. kiln_std of type kiln); the ontology fills a unit's degrees of freedom with design parameters and picks the unit type, with no named configuration record
-  - field: process_configurations
-    seen: documented
-    relation: close
-    key:
-      block: unit
-      group: Keys
-      item: +steps
-    difference: cloud section of named process configurations (e.g. dac_std) referencing a process-condition set through purge, desiccant and process_data FKs; the ontology describes a cycle as the ordered steps of a cyclic unit and the units of a flowsheet
-  - field: equipment
-    seen: documented
-    relation: close
-    key:
-      block: unit
-      group: Keys
-      item: +equipment
-    difference: cloud section of equipment catalogue rows; the ontology names the equipment realising each unit, with no catalogue
-  - field: cost_indices
-    seen: documented
-    relation: close
-    key:
-      block: tesc
-      group: Keys
-      item: cost index name · picked from the cost index lists below
-    difference: cloud section of yearly cost-index rows; the ontology names an index and holds two of its values per conversion record between two price bases
-  - field: constants
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'container: a section of the case-study library document (prisma_api_v2.py:156-163) whose rows are the /api/v2/constants/ records; their fields param, value and units are mapped one by one in mappings/prisma_api/constants.yaml:18-40 (pval +quantity, value, unit)'
-    key:
-      block: dbrec
-      group: Schemas and catalogue metadata
-      item: +field container
-  - field: mea
-    seen: documented
-    relation: close
-    key:
-      block: lca
-      group: Target type per system
-      item: benchmark
-    difference: cloud section of MEA baseline records (e.g. NGCC) used as the amine reference case; the ontology marks a reference system of the study with target_type benchmark
-  - field: mea_kpis
-    seen: documented
-    relation: close
-    key:
-      block: tlev
-      group: Keys
-      item: +comparator · system id or scenario_label
-    difference: cloud section of KPI values of the MEA baseline (name, category, e.g. CAPEX in category CAC); the ontology names the benchmark system a result is compared against, whose results sit in its own TEA record
-  - field: case_studies
-    seen: documented
-    relation: close
-    key:
-      block: pstudy
-      group: Keys
-      item: scenario label
-    difference: 'cloud section of case-study rows referencing the shared rows by natural key; the ontology labels the case by scenario_label of the Study specification | other documented path: /api/v2/case-study-library/bundle/upsert/: none/bookkeeping - response list of written case studies {name, id, source_file, missing_links}; write report'
-  - field: package
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: sync request provenance of the composing package (name, repo, commit); cloud write protocol, not a property of the assessed system
-    key:
-      block: dbrec
-      group: Schemas and catalogue metadata
-      item: +field container
-  - field: package.name
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: package name of the sync request
-    key:
-      block: dbrec
-      group: Stored files and sync sources
-      item: +sync source
-  - field: package.git_repo
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: git repository of the sync request
-    key:
-      block: dbrec
-      group: Stored files and sync sources
-      item: +sync source
-  - field: package.git_commit
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: git commit the sync reaches; incremental-sync cursor
-    key:
-      block: dbrec
-      group: Stored files and sync sources
-      item: +sync source
-  - field: package.base_commit
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: git commit an incremental sync starts from
-    key:
-      block: dbrec
-      group: Stored files and sync sources
-      item: +sync source
-  - field: complete
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'write-protocol flag: each section of the request is the whole table | other documented path: /api/v2/case-study-library/sync-runs/, /api/v2/case-study-library/sync-runs/latest/: none/bookkeeping - complete flag of the sync run (type and meaning not stated)'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write flag
-  - field: deleted_source_files
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'write-only section listing deleted upstream source files | other documented path: /api/v2/case-study-library/bundle/upsert/: none/bookkeeping - response list: deleted source files'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +response report item
-  - field: natural_key
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: natural key of a request node; cloud row identity
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +row identifier
-  - field: fields
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: field-value container of a request node
-    key:
-      block: dbrec
-      group: Schemas and catalogue metadata
-      item: +field container
-  - field: dry_run
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'response flag: dry run'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write flag
-  - field: counts
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: response per-model created/updated/unchanged counts
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write counter
-  - field: case_studies[].missing_links
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: unresolved links of a written case study; write report
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write error
-  - field: case_studies[].source_file
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: source-file id of a written case study (meaning not stated); write report
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +record reference
-  - field: renamed
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'response list: renamed records'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +response report item
-  - field: stale_records
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'response list: stale records'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +response report item
-  - field: absent_records
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'response list: absent records'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +response report item
-  - field: m2m_links_changed
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'response total: m2m links changed'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write counter
-  - field: property_sets_replaced
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'response total: property sets replaced'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write counter
-  - field: owned_row_sets_replaced
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'response total: owned row sets replaced'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write counter
-  - field: commit_links_created
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'response total: commit links created'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write counter
-  - field: sync_run
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: id of the recorded sync run
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +row identifier
-  - field: errors
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 400 response list of document-path errors
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write error
-  - field: error
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: '400 response single error message | other documented path: /api/v2/case-study-library/sync-runs/, /api/v2/case-study-library/sync-runs/latest/: none/bookkeeping - sync error (type and meaning not stated)'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write error
-  - field: detail
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: error message key / 403 body
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write error
-  - field: requests
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'client-merged result: requests sent'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +response report item
-  - field: requests_planned
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'client-merged result: requests planned'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +response report item
-  - field: sync_runs
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'client-merged result: sync_run ids per request'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +response report item
-  - field: failed_request
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'client-merged result: index of the rejected request'
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write error
-  - field: count
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'list envelope total; pagination bookkeeping | other documented path: /api/v2/case-study-library/stale/: none/bookkeeping - list envelope total; pagination bookkeeping'
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +record count
-  - field: results
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'list envelope container of the page of records | other documented path: /api/v2/case-study-library/stale/: none/bookkeeping - list envelope container of the page of records'
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +page of records
-  - field: id
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'cloud row primary key; the ontology record ids are its own, not the cloud PK | other documented path: /api/v2/case-study-library/stale/: none/bookkeeping - cloud row primary key; the ontology record ids are its own, not the cloud PK'
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +row identifier
-  - field: status
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: sync-run status success/partial/failed
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +run status
-  - field: package_name
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: package name of the sync run (type and meaning not stated)
-    key:
-      block: dbrec
-      group: Stored files and sync sources
-      item: +sync source
-  - field: git_repo
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: git repository of the sync run (type and meaning not stated)
-    key:
-      block: dbrec
-      group: Stored files and sync sources
-      item: +sync source
-  - field: git_commit
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: git commit where the next incremental sync starts
-    key:
-      block: dbrec
-      group: Stored files and sync sources
-      item: +sync source
-  - field: base_commit
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: git commit the sync started from (type and meaning not stated)
-    key:
-      block: dbrec
-      group: Stored files and sync sources
-      item: +sync source
-  - field: started_at
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: sync start timestamp (type not stated)
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +run time
-  - field: finished_at
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: sync finish timestamp (type not stated)
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +run time
-  - field: created_by
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: user who created the sync run (type not stated)
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +record author
-  - field: summary
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: sync summary (type and meaning not stated)
-    key:
-      block: shr
-      group: Free text and labels
-      item: +description
-  - field: model
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: cloud model (table) name of the stale record
-    key:
-      block: dbrec
-      group: Schemas and catalogue metadata
-      item: +database table name
-  - field: label
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: display label of the stale record
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +record label
-  - field: paths
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: deleted upstream source file paths of the stale record
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +response report item
+- fields:
+  - {field: _schema, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +schema identifier}}
+  - {field: references, seen: documented, key: {block: vsrc, group: Keys, item: +source bibliographic id}}
+  - {field: economic_data, seen: documented, key: {block: pbnd, group: Plant keys now boundary streams, item: ambient_conditions → state and composition of the air fed}}
+  - {field: sources, seen: documented, key: {block: pbnd, group: Plant keys now boundary streams, item: 'co2_source → feed stream: material + state'}}
+  - {field: sinks, seen: documented, key: {block: pbnd, group: Plant keys now boundary streams, item: sink → product stream to the storage system}}
+  - {field: regions, seen: documented, key: {block: pspec, group: Keys, item: +location · Location record id (Price basis · Location record)}}
+  - {field: utilities, seen: documented, key: {block: linv, group: Keys, item: +background supplies · Background supply records}}
+  - {field: subsystems, seen: documented, key: {block: lca, group: Keys, item: +systems · system ids}}
+  - {field: transport_scenarios, seen: documented, key: {block: ltrn, group: Keys, item: +transport mode}}
+  - {field: transports, seen: documented, key: {block: ltrn, group: Keys, item: +transport mode}}
+  - {field: process_conditions, seen: documented, key: {block: unit, group: Keys, item: +operating conditions}}
+  - {field: contactor_configurations, seen: documented, key: {block: unit, group: Keys, item: +design parameters}}
+  - {field: process_configurations, seen: documented, key: {block: unit, group: Keys, item: +steps}}
+  - {field: equipment, seen: documented, key: {block: unit, group: Keys, item: +equipment}}
+  - {field: cost_indices, seen: documented, key: {block: tesc, group: Keys, item: cost index name · picked from the cost index lists below}}
+  - {field: constants, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +field container}}
+  - {field: mea, seen: documented, key: {block: lca, group: Target type per system, item: benchmark}}
+  - {field: mea_kpis, seen: documented, key: {block: tlev, group: Keys, item: +comparator · system id or scenario_label}}
+  - {field: case_studies, seen: documented, key: {block: pstudy, group: Keys, item: scenario label}}
+  - {field: package, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +field container}}
+  - {field: package.name, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +sync source}}
+  - {field: package.git_repo, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +sync source}}
+  - {field: package.git_commit, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +sync source}}
+  - {field: package.base_commit, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +sync source}}
+  - {field: complete, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write flag}}
+  - {field: deleted_source_files, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}
+  - {field: natural_key, seen: documented, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: fields, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +field container}}
+  - {field: dry_run, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write flag}}
+  - {field: counts, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: 'case_studies[].missing_links', seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: 'case_studies[].source_file', seen: documented, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: renamed, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}
+  - {field: stale_records, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}
+  - {field: absent_records, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}
+  - {field: m2m_links_changed, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: property_sets_replaced, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: owned_row_sets_replaced, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: commit_links_created, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: sync_run, seen: documented, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: errors, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: error, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: detail, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: requests, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}
+  - {field: requests_planned, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}
+  - {field: sync_runs, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}
+  - {field: failed_request, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: count, seen: documented, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: documented, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: id, seen: documented, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: status, seen: documented, key: {block: dbrec, group: Runs and timestamps, item: +run status}}
+  - {field: package_name, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +sync source}}
+  - {field: git_repo, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +sync source}}
+  - {field: git_commit, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +sync source}}
+  - {field: base_commit, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +sync source}}
+  - {field: started_at, seen: documented, key: {block: dbrec, group: Runs and timestamps, item: +run time}}
+  - {field: finished_at, seen: documented, key: {block: dbrec, group: Runs and timestamps, item: +run time}}
+  - {field: created_by, seen: documented, key: {block: dbrec, group: Record identity and references, item: +record author}}
+  - {field: summary, seen: documented, key: {block: shr, group: Free text and labels, item: +description}}
+  - {field: model, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +database table name}}
+  - {field: label, seen: documented, key: {block: dbrec, group: Record identity and references, item: +record label}}
+  - {field: paths, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}

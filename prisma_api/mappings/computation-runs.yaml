@@ -1,175 +1,27 @@
 endpoint: /api/v2/computation-runs/
-group: science
 views:
-- server_status: live record
-  paths:
-  - /api/v2/computation-runs/
-  - /api/v2/computation-runs/{run_id}/
-  - /api/v2/computation-runs/{run_id}/bundle/
-  read:
+- read:
     path: /computation-runs/
     page: {limit: 500, offset: 0}
     results: results
     table: ComputationRun
-    row:
-      id: id
-  blocks:
-  - prov
-  - vsrc
-  - dset
-  organisation_difference: a computation-run record (workflow, step, attempt, status, times, engine provenance, provenance bundle) that the ontology does not hold; its Provenance is document-oriented (source, locator, how obtained, how recorded); the bundle sub-path is a file transfer
+    row: {id: id}
   fields:
-  - field: id
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: 'run id, upsert lookup key | other path: run id echoed by the bundle upload'
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +row identifier
-  - field: workflow_id
-    seen: both
-    relation: close
-    key:
-      block: prov
-      group: Computation run
-      item: +workflow · Workflow id
-    difference: one of several cloud fields folded into this key
-  - field: step
-    seen: both
-    relation: close
-    key:
-      block: prov
-      group: Computation run
-      item: +workflow step
-    difference: one of several cloud fields folded into this key
-  - field: status
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: run status ('succeeded' in the live row)
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +run status
-  - field: provenance_bundle_sha256
-    seen: both
-    relation: close
-    key:
-      block: prov
-      group: Computation run
-      item: +provenance bundle sha256
-    difference: one of several cloud fields folded into this key
-  - field: provenance_bundle_uri
-    seen: both
-    relation: close
-    key:
-      block: prov
-      group: Computation run
-      item: +provenance bundle uri
-    difference: one of several cloud fields folded into this key
-  - field: sha256
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: hash the server measured on upload (transfer check; the stored value is provenance_bundle_sha256)
-    key:
-      block: dbrec
-      group: Stored files and sync sources
-      item: +stored file
-  - field: bytes
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: bundle size
-    key:
-      block: dbrec
-      group: Stored files and sync sources
-      item: +stored file
-  - field: uri
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: bundle URI echoed by the upload (the stored value is provenance_bundle_uri)
-    key:
-      block: dbrec
-      group: Stored files and sync sources
-      item: +stored file
-  - field: replaced
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: whether an earlier bundle was replaced
-    key:
-      block: dbrec
-      group: Write and ingest responses
-      item: +write flag
-  - field: Content-Disposition
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: HTTP response header carrying the server file name
-    key:
-      block: dbrec
-      group: Stored files and sync sources
-      item: +stored file
-  - field: workflow
-    seen: live
-    relation: close
-    key:
-      block: prov
-      group: Computation run
-      item: +workflow · Workflow id
-    difference: one of several cloud fields folded into this key
-  - field: attempt_number
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: retry count of the run
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +run attempt number
-  - field: started_at
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: run start time
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +run time
-  - field: ended_at
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: run end time
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +run time
-  - field: provenance
-    seen: live
-    relation: close
-    key:
-      block: vsrc
-      group: Keys
-      item: +modelling software
-    difference: object naming the engine of the run ('autoprism') and its output file; Provenance · Source names the code only, with no output file
-  - field: provenance.engine
-    seen: live
-    relation: close
-    key:
-      block: vsrc
-      group: Keys
-      item: +modelling software
-    difference: name of the workflow engine that ran the step ('autoprism'); the engine drives the simulation codes, so it is the code that ran, not necessarily the simulator
-  - field: provenance.dataset
-    seen: live
-    relation: close
-    key:
-      block: dset
-      group: Keys
-      item: values or table or file
-    difference: path of the output table the run wrote ('results/heat_capacity_all_tidy.csv'); the ontology names the data file of one dataset
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: workflow_id, seen: both, key: {block: prov, group: Computation run, item: +workflow · Workflow id}}
+  - {field: step, seen: both, key: {block: prov, group: Computation run, item: +workflow step}}
+  - {field: status, seen: both, key: {block: dbrec, group: Runs and timestamps, item: +run status}}
+  - {field: provenance_bundle_sha256, seen: both, key: {block: prov, group: Computation run, item: +provenance bundle sha256}}
+  - {field: provenance_bundle_uri, seen: both, key: {block: prov, group: Computation run, item: +provenance bundle uri}}
+  - {field: sha256, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +stored file}}
+  - {field: bytes, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +stored file}}
+  - {field: uri, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +stored file}}
+  - {field: replaced, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write flag}}
+  - {field: Content-Disposition, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +stored file}}
+  - {field: workflow, seen: live, key: {block: prov, group: Computation run, item: +workflow · Workflow id}}
+  - {field: attempt_number, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run attempt number}}
+  - {field: started_at, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run time}}
+  - {field: ended_at, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run time}}
+  - {field: provenance, seen: live, key: {block: vsrc, group: Keys, item: +modelling software}}
+  - {field: provenance.engine, seen: live, key: {block: vsrc, group: Keys, item: +modelling software}}
+  - {field: provenance.dataset, seen: live, key: {block: dset, group: Keys, item: values or table or file}}

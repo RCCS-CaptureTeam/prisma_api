@@ -1,328 +1,47 @@
 endpoint: /api/v2/cifs/
-group: catalog
 views:
-- server_status: live record
-  paths:
-  - /api/v2/cifs/
-  - /api/v2/cifs/files/
-  read:
+- read:
     path: /cifs/
     page: {limit: 500, offset: 0}
     results: results
     table: CIF
-    filters:
-      material: mof
-    row:
-      id: id
-      material: mof
-  blocks:
-  - mat
-  - ppure
-  - struct
-  - ident
-  organisation_difference: CIF rows carrying file pointers, checksums and copies of CIF dictionary tags (formula, symmetry, cell) as columns, where the tree holds the CIF as one item of the material Crystal group and reads symmetry and cell from it.
-  reorganisation_hint: Keep the CIF row as the struct file of a material (pointer, file type CIF); stop copying CIF tags into columns or label them as read-from-CIF, and add units (cell lengths, cell volume, angles).
+    filters: {material: mof}
+    row: {id: id, material: mof}
   fields:
-  - field: results
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: list of CIF records
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +page of records
-  - field: mof
-    seen: both
-    relation: close
-    key:
-      block: mat
-      group: Keys
-      item: name
-    difference: name of the MOF the CIF record belongs to, a pointer to the material from a CIF row
-  - field: elements
-    seen: documented
-    relation: close
-    key:
-      block: ppure
-      group: All phases
-      item: +species content · 1 · per species
-    difference: tabular element section of the structured CIF payload; its columns are not documented in the inventory
-  - field: atom_site
-    seen: documented
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +atomic coordinates
-    difference: CIF atom_site loop as a table; its columns are not documented and may hold more than atom, x, y, z
-  - field: Content-Disposition
-    seen: documented
-    relation: close
-    key:
-      block: struct
-      group: Keys
-      item: file
-    difference: HTTP header carrying the CIF attachment file name, not the file reference itself
-  - field: count
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: 'pagination: total number of matching records (response envelope)'
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +record count
-  - field: offset
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: pagination offset (response envelope)
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +page position
-  - field: limit
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: pagination limit (response envelope)
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +page position
-  - field: id
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: row id of the CIF record (live 13161)
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +row identifier
-  - field: tags
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: tag names attached to the CIF row (live ['MOFevaluator'])
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +record label
-  - field: primary
-    seen: live
-    relation: close
-    key:
-      block: struct
-      group: Keys
-      item: file
-    difference: flag marking which of several CIFs is the material's primary structure; the tree holds one structure file per material
-  - field: filename
-    seen: live
-    relation: close
-    key:
-      block: struct
-      group: Keys
-      item: file
-    difference: stored file path of the structure file (live 'cifs/5/010_bcgN13114_charge.cif'), not the file itself
-  - field: file_url
-    seen: live
-    relation: close
-    key:
-      block: struct
-      group: Keys
-      item: file
-    difference: server-relative URL of the stored structure file (live '/media/cifs/5/010_bcgN13114_charge.cif'), a locator rather than the file reference
-  - field: uploaded_at
-    seen: live
-    relation: close
-    kind: housekeeping
-    difference: upload timestamp of the CIF file
-    key:
-      block: dbrec
-      group: Runs and timestamps
-      item: +record timestamp
-  - field: md5
-    seen: live
-    relation: close
-    key:
-      block: struct
-      group: Keys
-      item: +file checksum
-    difference: one of several cloud fields folded into this key
-  - field: sha256
-    seen: live
-    relation: close
-    key:
-      block: struct
-      group: Keys
-      item: +file checksum
-    difference: one of several cloud fields folded into this key
-  - field: chemical_formula
-    seen: live
-    relation: close
-    key:
-      block: ident
-      group: Identifiers
-      item: +formula
-    difference: unit-cell content formula (descriptive formula without spaces), not the formula as stated for the material
-  - field: chemical_formula_descriptive
-    seen: live
-    relation: close
-    key:
-      block: ident
-      group: Identifiers
-      item: +formula
-    difference: unit-cell content with explicit element counts derived from the atom-site loop, not the formula as stated for the material
-  - field: chemical_formula_structural
-    seen: live
-    relation: close
-    key:
-      block: ident
-      group: Identifiers
-      item: +formula
-    difference: 'CIF _chemical_formula_structural: formula written to show structural groups; one of several formula conventions the tree does not tell apart'
-  - field: chemical_formula_sum
-    seen: live
-    relation: close
-    key:
-      block: ident
-      group: Identifiers
-      item: +formula
-    difference: CIF _chemical_formula_sum (live 'C224H160Cl8F96Mn20N128', the unit-cell content of this CIF), not the formula as stated for the material
-  - field: chemical_name_common
-    seen: live
-    relation: close
-    key:
-      block: ident
-      group: Keys
-      item: name
-    difference: common (trivial) name from the CIF, not necessarily the preferred chemical name
-  - field: cell_formula_units_Z
-    seen: live
-    relation: exact
-    key:
-      block: struct
-      group: Crystal
-      item: +Z · 1
-    difference: same quantity, CIF tag spelling _cell_formula_units_Z
-  - field: space_group_IT_number
-    seen: live
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +space group
-    difference: International Tables number (1-230) of the space group, a numeric code instead of the Hermann-Mauguin symbol
-  - field: space_group_name_H_M_alt
-    seen: live
-    relation: exact
-    key:
-      block: struct
-      group: Crystal
-      item: +space group
-    difference: same quantity, CIF tag _space_group_name_H-M_alt (Hermann-Mauguin symbol; live 'P 1')
-  - field: space_group_name_Hall
-    seen: live
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +space group
-    difference: Hall symbol of the space group, a different notation from the Hermann-Mauguin symbol the tree picks from
-  - field: symmetry_cell_setting
-    seen: live
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +crystal system
-    difference: CIF cell setting of the space group; its CIF value list also holds 'rhombohedral', a lattice setting that is not in the tree Crystal system list (triclinic, monoclinic, orthorhombic, tetragonal, trigonal, hexagonal, cubic)
-  - field: symmetry_Int_Tables_number
-    seen: live
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +space group
-    difference: International Tables number (1-230) of the space group, a numeric code instead of the Hermann-Mauguin symbol
-  - field: symmetry_space_group_name
-    seen: live
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +space group
-    difference: space-group name of unstated notation, not fixed to the Hermann-Mauguin symbol the tree picks from
-  - field: symmetry_space_group_name_H_M
-    seen: live
-    relation: exact
-    key:
-      block: struct
-      group: Crystal
-      item: +space group
-    difference: same quantity, CIF tag _symmetry_space_group_name_H-M (Hermann-Mauguin symbol; live 'P 1')
-  - field: symmetry_space_group_name_Hall
-    seen: live
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +space group
-    difference: Hall symbol of the space group, a different notation from the Hermann-Mauguin symbol the tree picks from
-  - field: cell_volume
-    seen: live
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +lattice parameters
-    difference: unit-cell volume; the tree has no separate cell volume item, only the printed lattice parameters it derives from; unit not stated in the inventory
-  - field: cell_length_a
-    seen: live
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +lattice parameters
-    difference: one cell edge length (live 14.8357); the tree item holds the lattice parameters as one set
-  - field: cell_length_b
-    seen: live
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +lattice parameters
-    difference: one cell edge length (live 30.1658); the tree item holds the lattice parameters as one set
-  - field: cell_length_c
-    seen: live
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +lattice parameters
-    difference: one cell edge length (live 36.6601); the tree item holds the lattice parameters as one set
-  - field: cell_angle_alpha
-    seen: live
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +lattice parameters
-    difference: one cell angle (live 111.9057); the tree item holds the lattice parameters as one set
-  - field: cell_angle_beta
-    seen: live
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +lattice parameters
-    difference: one cell angle (live 89.4632); the tree item holds the lattice parameters as one set
-  - field: cell_angle_gamma
-    seen: live
-    relation: close
-    key:
-      block: struct
-      group: Crystal
-      item: +lattice parameters
-    difference: one cell angle (live 92.8014); the tree item holds the lattice parameters as one set
+  - {field: results, seen: both, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: mof, seen: both, key: {block: mat, group: Keys, item: name}}
+  - {field: elements, seen: documented, key: {block: ppure, group: All phases, item: +species content · 1 · per species}}
+  - {field: atom_site, seen: documented, key: {block: struct, group: Crystal, item: +atomic coordinates}}
+  - {field: Content-Disposition, seen: documented, key: {block: struct, group: Keys, item: file}}
+  - {field: count, seen: live, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: offset, seen: live, key: {block: dbrec, group: Lists and pagination, item: +page position}}
+  - {field: limit, seen: live, key: {block: dbrec, group: Lists and pagination, item: +page position}}
+  - {field: id, seen: live, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: tags, seen: live, key: {block: dbrec, group: Record identity and references, item: +record label}}
+  - {field: primary, seen: live, key: {block: struct, group: Keys, item: file}}
+  - {field: filename, seen: live, key: {block: struct, group: Keys, item: file}}
+  - {field: file_url, seen: live, key: {block: struct, group: Keys, item: file}}
+  - {field: uploaded_at, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: md5, seen: live, key: {block: struct, group: Keys, item: +file checksum}}
+  - {field: sha256, seen: live, key: {block: struct, group: Keys, item: +file checksum}}
+  - {field: chemical_formula, seen: live, key: {block: ident, group: Identifiers, item: +formula}}
+  - {field: chemical_formula_descriptive, seen: live, key: {block: ident, group: Identifiers, item: +formula}}
+  - {field: chemical_formula_structural, seen: live, key: {block: ident, group: Identifiers, item: +formula}}
+  - {field: chemical_formula_sum, seen: live, key: {block: ident, group: Identifiers, item: +formula}}
+  - {field: chemical_name_common, seen: live, key: {block: ident, group: Keys, item: name}}
+  - {field: cell_formula_units_Z, seen: live, key: {block: struct, group: Crystal, item: +Z · 1}}
+  - {field: space_group_IT_number, seen: live, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: space_group_name_H_M_alt, seen: live, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: space_group_name_Hall, seen: live, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: symmetry_cell_setting, seen: live, key: {block: struct, group: Crystal, item: +crystal system}}
+  - {field: symmetry_Int_Tables_number, seen: live, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: symmetry_space_group_name, seen: live, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: symmetry_space_group_name_H_M, seen: live, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: symmetry_space_group_name_Hall, seen: live, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: cell_volume, seen: live, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: cell_length_a, seen: live, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: cell_length_b, seen: live, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: cell_length_c, seen: live, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: cell_angle_alpha, seen: live, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: cell_angle_beta, seen: live, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: cell_angle_gamma, seen: live, key: {block: struct, group: Crystal, item: +lattice parameters}}

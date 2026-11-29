@@ -1,120 +1,20 @@
 endpoint: /api/v2/analysis-runs/
-group: science
 views:
-- server_status: empty table
-  paths:
-  - /api/v2/analysis-runs/
-  - /api/v2/analysis-runs/{run_key}/rows/
-  read:
+- read:
     path: /analysis-runs/
     page: {limit: 500, offset: 0}
     results: results
-    row:
-      id: key
-  blocks:
-  - dset
-  - pval
-  organisation_difference: runs loaded from dataset packages, each holding free-form name -> value rows per subject with units held once per run; the ontology has one dataset per property item with the unit on each Value
-  reorganisation_hint: replace free-form value names with tree item names and move per-run units onto each Value
+    row: {id: key}
   fields:
-  - field: count
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'list envelope count | other path: row count'
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +record count
-  - field: results
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: 'list envelope | other path: rows envelope'
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +page of records
-  - field: key
-    seen: documented
-    relation: close
-    key:
-      block: dset
-      group: Keys
-      item: id
-    difference: string key of a run loaded from a dataset package; one run holds many result rows where an ontology dataset names one property item
-  - field: h2_results
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: row count shown in a test mock
-    key:
-      block: dbrec
-      group: Lists and pagination
-      item: +record count
-  - field: result_units
-    seen: documented
-    relation: close
-    key:
-      block: pval
-      group: Keys
-      item: unit
-    difference: units of the run's result values held once per run (type not stated); the ontology holds the unit on each Value
-  - field: input_units
-    seen: documented
-    relation: close
-    key:
-      block: pval
-      group: Keys
-      item: unit
-    difference: units of the run's input values held once per run (type not stated); the ontology holds the unit on each Value
-  - field: run
-    seen: documented
-    relation: close
-    key:
-      block: dset
-      group: Keys
-      item: id
-    difference: run key echoed on the rows response; the ontology id is the record id of one dataset
-  - field: table
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: which table is served (results or inputs)
-    key:
-      block: dbrec
-      group: Schemas and catalogue metadata
-      item: +database table name
-  - field: units
-    seen: documented
-    relation: close
-    key:
-      block: pval
-      group: Keys
-      item: unit
-    difference: one map of unit per value name for all rows; the ontology holds the unit on each Value
-  - field: subject
-    seen: documented
-    relation: close
-    key:
-      block: dset
-      group: Keys
-      item: +material
-    difference: material or reference-system name string; the ontology points to a material key and has no reference-system subject in the material layer
-  - field: subject_type
-    seen: documented
-    relation: close
-    kind: housekeeping
-    difference: discriminator 'material' or 'reference_system' of the subject field
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +record label
-  - field: values
-    seen: documented
-    relation: close
-    key:
-      block: dset
-      group: Keys
-      item: values or table or file
-    difference: free-form name -> value map whose names are not tree items; the ontology data are shared Values whose quantity is a tree item
+  - {field: count, seen: documented, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: documented, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: key, seen: documented, key: {block: dset, group: Keys, item: id}}
+  - {field: h2_results, seen: documented, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: result_units, seen: documented, key: {block: pval, group: Keys, item: unit}}
+  - {field: input_units, seen: documented, key: {block: pval, group: Keys, item: unit}}
+  - {field: run, seen: documented, key: {block: dset, group: Keys, item: id}}
+  - {field: table, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +database table name}}
+  - {field: units, seen: documented, key: {block: pval, group: Keys, item: unit}}
+  - {field: subject, seen: documented, key: {block: dset, group: Keys, item: +material}}
+  - {field: subject_type, seen: documented, key: {block: dbrec, group: Record identity and references, item: +record label}}
+  - {field: values, seen: documented, key: {block: dset, group: Keys, item: values or table or file}}

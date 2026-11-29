@@ -1,70 +1,15 @@
 endpoint: /api/v2/process-configurations/
-group: process
 views:
-- server_status: live record
-  paths:
-  - /api/v2/process-configurations/
-  - /api/v2/process-configurations/{config_id}/
-  read:
+- read:
     path: /process-configurations/
     page: {limit: 500, offset: 0}
     results: results
     table: ProcessConfiguration
-    row:
-      id: id
-  blocks:
-  - sheet
-  - step
-  - unit
-  organisation_difference: named preset (file stem) that links condition sets by name through purge_conditions and desiccant_conditions, with a route tag process_type; the ontology has no configuration-preset record, a flowsheet carries its unit and step conditions directly
-  reorganisation_hint: replace the name links by conditions held on the purge step and the drying unit of a flowsheet record, and replace process_type by a route key (none exists yet)
+    row: {id: id}
   fields:
-  - field: id
-    seen: both
-    relation: close
-    kind: housekeeping
-    difference: cloud row primary key
-    key:
-      block: dbrec
-      group: Record identity and references
-      item: +row identifier
-  - field: name
-    seen: both
-    relation: close
-    key:
-      block: shr
-      group: Free text and labels
-      item: +label
-    difference: one of several cloud fields folded into this key
-  - field: type
-    seen: documented
-    relation: close
-    key:
-      block: sheet
-      group: Keys
-      item: +process type
-    difference: one of several cloud fields folded into this key
-  - field: process_type
-    seen: live
-    relation: close
-    key:
-      block: sheet
-      group: Keys
-      item: +process type
-    difference: one of several cloud fields folded into this key
-  - field: purge_conditions
-    seen: live
-    relation: close
-    key:
-      block: step
-      group: Keys
-      item: conditions
-    difference: name of the process-conditions row that holds the purge conditions of the configuration (live 'purge'); the ontology holds those values inline in the conditions of a step of kind purge
-  - field: desiccant_conditions
-    seen: live
-    relation: close
-    key:
-      block: unit
-      group: Keys
-      item: +operating conditions
-    difference: name of the process-conditions row of the desiccant dryer (live 'desiccant_COCNAL_clean'); the ontology holds the drying unit's conditions inline as its operating_conditions
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: name, seen: both, key: {block: shr, group: Free text and labels, item: +label}}
+  - {field: type, seen: documented, key: {block: sheet, group: Keys, item: +process type}}
+  - {field: process_type, seen: live, key: {block: sheet, group: Keys, item: +process type}}
+  - {field: purge_conditions, seen: live, key: {block: step, group: Keys, item: conditions}}
+  - {field: desiccant_conditions, seen: live, key: {block: unit, group: Keys, item: +operating conditions}}
