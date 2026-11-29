@@ -1,0 +1,285 @@
+endpoint: /api/v2/flowsheets/
+group: process
+views:
+- server_status: not queried
+  paths:
+  - /api/v2/flowsheets/{template_id}/
+  - /api/v2/flowsheets/{template_id}/bundle/
+  - /api/v2/flowsheets/upsert/
+  blocks:
+  - sheet
+  - vsrc
+  - stream
+  - unit
+  - linv
+  - lcmp
+  - pval
+  - prov
+  organisation_difference: 'one JSON graph document: nodes and edges carry untyped config / data mappings and an LCA spec per edge, envelope keys (_schema, format, created, updated) sit beside record keys; ontology splits a System (flowsheet) into typed Unit operation and Stream records with conditions as Values, and keeps LCA exchanges in the LCA inventory'
+  reorganisation_hint: split nodes into typed unit operation records with design and operating Values, give edges port ids, and move edge lca_spec into inventory exchanges
+  fields:
+  - field: _schema
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: schema tag of the served document (prisma_v2.flowsheet.db.v1)
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +schema identifier
+  - field: _comment
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: free comment on the served document, not forwarded
+    key:
+      block: shr
+      group: Free text and labels
+      item: +description
+  - field: template_id
+    seen: documented
+    relation: close
+    key:
+      block: sheet
+      group: Keys
+      item: +id
+    difference: template identifier ('dac_min') that every case built on the template shares; sheet +id is the record id of one route or flowsheet
+  - field: label
+    seen: documented
+    relation: close
+    key:
+      block: shr
+      group: Free text and labels
+      item: +label
+    difference: one of several cloud fields folded into this key
+  - field: description
+    seen: documented
+    relation: close
+    key:
+      block: shr
+      group: Free text and labels
+      item: +description
+    difference: one of several cloud fields folded into this key
+  - field: evidence_refs
+    seen: documented
+    relation: close
+    key:
+      block: vsrc
+      group: Keys
+      item: +source bibliographic id
+    difference: list of evidence references as plain strings on the whole document; ontology gives one bibliographic source_ref per Source record attached through Provenance
+  - field: nodes
+    seen: documented
+    relation: close
+    key:
+      block: sheet
+      group: Keys
+      item: +unit operations
+    difference: nodes also include non-unit nodes (roles source, material, economics, environmental); ontology keeps only steps or units here and puts materials, TEA and LCA in their own layers
+  - field: edges
+    seen: documented
+    relation: close
+    key:
+      block: sheet
+      group: Keys
+      item: +streams
+    difference: node-to-node graph edges, including edges into economics and environmental nodes; ontology streams join ports of units
+  - field: feeds
+    seen: documented
+    relation: close
+    key:
+      block: stream
+      group: Stream type
+      item: external feed
+    difference: untyped top-level feeds collection, not forwarded by db_v1_to_dict; ontology marks each feed as a stream with stream_type external_feed
+  - field: products
+    seen: documented
+    relation: close
+    key:
+      block: sheet
+      group: Keys
+      item: +product
+    difference: untyped top-level products collection, not forwarded; ontology names one main product of the flowsheet
+  - field: flowsheet
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: 'optional wrapper key {"flowsheet": {...}} that is unwrapped on read'
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +field container
+  - field: nodes[].node_id
+    seen: documented
+    relation: close
+    key:
+      block: unit
+      group: Keys
+      item: +id
+    difference: identifier of any graph node, not only of a unit operation; spelling node_id vs +id
+  - field: nodes[].model_path
+    seen: documented
+    relation: close
+    key:
+      block: unit
+      group: Keys
+      item: +implementation model · library + model name, from a unit-model catalogue
+    difference: Python import path under prisma_v2.* vs a library + model name picked from a unit-model catalogue
+  - field: nodes[].config
+    seen: documented
+    relation: close
+    key:
+      block: unit
+      group: Keys
+      item: +design parameters
+    difference: one untyped nested mapping (depth <= 24) whose contents prisma_api does not state; ontology splits design_parameters and operating_conditions and types each as a Value
+  - field: nodes[].role
+    seen: documented
+    relation: close
+    key:
+      block: unit
+      group: Keys
+      item: +type
+    difference: coarse 8-value graph role (source, material, capture, downstream, utility, utility_plant, economics, environmental) vs the single unit operation Type pick list; economics and environmental are ontology layers, not unit types
+  - field: nodes[].owner
+    seen: documented
+    relation: close
+    key:
+      block: sheet
+      group: Keys
+      item: +unit operations
+    difference: 'cost owner of a node: the subsystem boundary under which the node''s equipment and utility costs are reported (renamed through boundary_labels, default ''shared''); the ontology lists units under the System (flowsheet) they belong to and has no key labelling a cost boundary'
+  - field: nodes[].contracts
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: software interface contracts of the node; type-checked, not forwarded; contents not stated
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +schema definition
+  - field: edges[].src_node_id
+    seen: documented
+    relation: close
+    key:
+      block: stream
+      group: Keys
+      item: +from port
+    difference: source node id vs source port of a unit
+  - field: edges[].dst_node_id
+    seen: documented
+    relation: close
+    key:
+      block: stream
+      group: Keys
+      item: +to port
+    difference: destination node id vs target port of a unit
+  - field: edges[].stream_id
+    seen: documented
+    relation: close
+    key:
+      block: stream
+      group: Keys
+      item: +id
+    difference: identifier of any graph edge, which may join non-unit nodes (roles source, material, economics, environmental); stream +id identifies a connection between unit ports; spelling stream_id vs +id; missing -> "<src>_to_<dst>" default
+  - field: edges[].lca_spec
+    seen: documented
+    relation: close
+    key:
+      block: linv
+      group: Keys
+      item: +exchanges · Exchange records
+    difference: LCA contribution spec attached to one graph edge; ontology keeps exchanges in the LCA inventory, each naming its stream
+  - field: edges[].data
+    seen: documented
+    relation: exact
+    key:
+      block: stream
+      group: Keys
+      item: +attached data
+  - field: format
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: document format tag (DOCUMENT_FORMAT) of an upserted record
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +schema identifier
+  - field: warnings
+    seen: documented
+    relation: close
+    key:
+      block: lcmp
+      group: Keys computed by model
+      item: warnings
+    difference: warnings of a whole case document vs non-fatal problems of an LCA computed run
+  - field: gaps
+    seen: documented
+    relation: close
+    key:
+      block: pval
+      group: Status
+      item: missing
+    difference: document-level list of gaps vs a per-Value status pick missing
+  - field: graph
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: wrapper holding nodes, edges and calculation_order of an upserted record
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +field container
+  - field: graph.calculation_order
+    seen: documented
+    relation: close
+    key:
+      block: sheet
+      group: Keys
+      item: +solve order
+    difference: node calculation order only; ontology solve_order also records which streams loop back
+  - field: provenance
+    seen: documented
+    relation: close
+    key:
+      block: prov
+      group: Attached to
+      item: every system record
+    difference: one optional provenance mapping of the case document; ontology attaches Provenance to every system record, every dataset and every Value
+  - field: bundle
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: bundled form of the same flowsheet record served by /bundle/
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +field container
+  - field: created
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: 'PUT response counter: rows created'
+    key:
+      block: dbrec
+      group: Write and ingest responses
+      item: +write counter
+  - field: updated
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: 'PUT response counter: rows updated'
+    key:
+      block: dbrec
+      group: Write and ingest responses
+      item: +write counter
+  - field: errors
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: 'PUT response: error list'
+    key:
+      block: dbrec
+      group: Write and ingest responses
+      item: +write error

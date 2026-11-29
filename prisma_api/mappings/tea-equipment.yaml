@@ -1,0 +1,13 @@
+endpoint: /api/v2/tea-equipment/
+group: tea_lca
+views:
+- server_status: 404 on list path
+  paths:
+  - /api/v2/tea-equipment/
+  - /api/v2/tea-equipment/{id}/
+  blocks:
+  - utype
+  - tcor
+  organisation_difference: 'catalogue of equipment items filtered by name and group; the ontology has no equipment catalogue: equipment is a unit operation type and its cost is a cost correlation; no record fields documented, so no field is mapped; the list path returns 404 on the production cloud, so no live record exists to check against'
+  reorganisation_hint: serve the list path (404 on the production cloud) and document the record fields before any field can be placed
+  fields: []

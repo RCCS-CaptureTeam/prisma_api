@@ -1,0 +1,288 @@
+endpoint: /api/v2/zeopp-metrics/
+group: science
+views:
+- server_status: live record
+  paths:
+  - /api/v2/zeopp-metrics/
+  - /api/v2/zeopp-metrics/{row_id}/
+  read:
+    path: /zeopp-metrics/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: zeopp_metrics
+    filters:
+      material: mof
+    row:
+      id: id
+      material: mof
+  blocks:
+  - dset
+  - psol
+  - dT
+  - vsrc
+  - prov
+  - ppure
+  organisation_difference: one row per (MOF, md5, probe, scale) holds every Zeo++ output, the three diameters twice (Di/Df/Dif and spelled-out names), with surface area, pore volume, void fraction and density side by side, probe settings inline and no unit on the diameters or radii
+  reorganisation_hint: drop the duplicate short-name diameter columns, split outputs into psol/ppure datasets (surface area, pore_volume, void_fraction, pore diameter with a size-measure pick and a limiting/largest-cavity distinction), add a units column, and keep probe, scale, probe_radius and block_radius in a simulation-settings record
+  fields:
+  - field: id
+    seen: both
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: id
+    difference: cloud DB row id of one Zeo++ metrics row; one row holds several geometry items
+  - field: mof
+    seen: both
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: +material
+    difference: names the material by its name string ('05000N2_ddec', a structure name carrying the charge scheme suffix); the ontology points to a material key (mat id)
+  - field: md5
+    seen: both
+    relation: close
+    key:
+      block: dT
+      group: Extra keys
+      item: +structure file used
+    difference: MD5 hash that fingerprints the CIF the computation ran on; the ontology holds a pointer to the structure file, not its hash
+  - field: probe
+    seen: both
+    relation: exact
+    key:
+      block: dT
+      group: Extra keys
+      item: +probe species
+  - field: scale
+    seen: both
+    relation: exact
+    key:
+      block: dT
+      group: Extra keys
+      item: +geometric analysis scale
+  - field: pld
+    seen: documented
+    relation: close
+    key:
+      block: psol
+      group: Pore
+      item: +pore diameter
+    difference: Zeo++ pld (pore limiting diameter by Zeo++ naming); documented but absent from the live record, where the same quantity appears as Df / largest_free_sphere_diameter; the ontology pore diameter is one characteristic size with a size-measure pick and has no limiting vs largest-cavity distinction; unit not stated
+  - field: Di
+    seen: both
+    relation: close
+    key:
+      block: psol
+      group: Pore
+      item: +pore diameter
+    difference: 'largest included sphere diameter: equals largest_included_sphere_diameter (3.6688) in the live row; the ontology pore diameter is one characteristic size with a size-measure pick and has no limiting vs largest-cavity distinction; unit not stated'
+  - field: meta_provenance
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: container of the provenance keys source_repo, source_repo_url, source_repo_semantic_version, source_repo_tag, source_commit_hash, files and files_sha256 that every AutoPrism table upsert shares (prisma_api_src/API_REFERENCE_V2.md:613-621, 625-654); each member key has its item under vsrc Keys (+modelling_software, +modelling_software_repository_url, +modelling_software_version, +modelling_software_tag, +modelling_software_commit, +run_files, +run_files_sha256), where the members of the mofchecker and adsorption-singlepoint rows are placed
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +field container
+  - field: run
+    seen: live
+    relation: exact
+    key:
+      block: prov
+      group: Computation run
+      item: +computation run · Computation run record
+  - field: result
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: pointer to the result record (null in the live row)
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +record reference
+  - field: probe_radius
+    seen: live
+    relation: exact
+    key:
+      block: dT
+      group: Extra keys
+      item: +probe radius
+  - field: block_radius
+    seen: live
+    relation: exact
+    key:
+      block: dT
+      group: Extra keys
+      item: +block radius
+  - field: Df
+    seen: live
+    relation: close
+    key:
+      block: psol
+      group: Pore
+      item: +pore diameter
+    difference: 'largest free sphere diameter (pore limiting diameter): equals largest_free_sphere_diameter (2.21636) in the live row; the ontology pore diameter is one characteristic size with a size-measure pick and has no limiting vs largest-cavity distinction; unit not stated'
+  - field: Dif
+    seen: live
+    relation: close
+    key:
+      block: psol
+      group: Pore
+      item: +pore diameter
+    difference: 'largest included sphere along the free-sphere path: equals largest_included_sphere_diameter_along_free_sphere_path (3.6688); the ontology pore diameter is one characteristic size with a size-measure pick and has no limiting vs largest-cavity distinction; unit not stated'
+  - field: largest_included_sphere_diameter
+    seen: live
+    relation: close
+    key:
+      block: psol
+      group: Pore
+      item: +pore diameter
+    difference: spelled-out duplicate of Di (largest cavity diameter); the ontology pore diameter is one characteristic size with a size-measure pick and has no limiting vs largest-cavity distinction; unit not stated
+  - field: largest_free_sphere_diameter
+    seen: live
+    relation: close
+    key:
+      block: psol
+      group: Pore
+      item: +pore diameter
+    difference: spelled-out duplicate of Df (pore limiting diameter); the ontology pore diameter is one characteristic size with a size-measure pick and has no limiting vs largest-cavity distinction; unit not stated
+  - field: largest_included_sphere_diameter_along_free_sphere_path
+    seen: live
+    relation: close
+    key:
+      block: psol
+      group: Pore
+      item: +pore diameter
+    difference: spelled-out duplicate of Dif; the ontology pore diameter is one characteristic size with a size-measure pick and has no limiting vs largest-cavity distinction; unit not stated
+  - field: ASA_m2_per_g
+    seen: live
+    relation: exact
+    key:
+      block: psol
+      group: Surface
+      item: +surface area
+    unit: m2/g
+    difference: accessible surface area per mass from the Zeo++ geometric analysis, unit m2/g in the name; the ontology surface area includes a geometric area from structure analysis (dT method geometric pore analysis)
+  - field: POAV_cm3_per_g
+    seen: live
+    relation: exact
+    key:
+      block: psol
+      group: Pore
+      item: pore volume
+    unit: cm3/g
+    difference: probe-occupiable accessible pore volume per mass, geometric method, unit cm3/g in the name; the ontology pore_volume carries its method (geometric)
+  - field: POAV_fraction
+    seen: live
+    relation: close
+    key:
+      block: psol
+      group: Pore
+      item: void fraction
+    difference: probe-occupiable accessible volume fraction of the crystal; the ontology void fraction counts all volume not occupied by solid, density basis crystallographic
+  - field: Density_g_cm3
+    seen: live
+    relation: exact
+    key:
+      block: ppure
+      group: All phases
+      item: density
+    unit: g/cm3
+    difference: unit g/cm3 in the name vs canonical kg/m3; crystal density of the structure, density basis crystallographic (unit cell)
+  - field: provenance
+    seen: live
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: +provenance
+    difference: FK to a cloud provenance row (null in the live row); the ontology pointer goes to a Provenance record
+  - field: run.id
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: id of the AutoPrism computation run
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +record reference
+  - field: run.workflow
+    seen: live
+    relation: close
+    key:
+      block: prov
+      group: Computation run
+      item: +workflow · Workflow id
+    difference: one of several cloud fields folded into this key
+  - field: run.step
+    seen: live
+    relation: close
+    key:
+      block: prov
+      group: Computation run
+      item: +workflow step
+    difference: one of several cloud fields folded into this key
+  - field: run.attempt_number
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: retry count of the run
+    key:
+      block: dbrec
+      group: Runs and timestamps
+      item: +run attempt number
+  - field: run.status
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: run status ('succeeded')
+    key:
+      block: dbrec
+      group: Runs and timestamps
+      item: +run status
+  - field: run.started_at
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: run start time
+    key:
+      block: dbrec
+      group: Runs and timestamps
+      item: +run time
+  - field: run.ended_at
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: run end time
+    key:
+      block: dbrec
+      group: Runs and timestamps
+      item: +run time
+  - field: run.provenance
+    seen: live
+    relation: close
+    key:
+      block: vsrc
+      group: Keys
+      item: +modelling software
+    difference: object naming the engine of the run ('zeopp') with, where given, its version and the output file; Provenance · Source names the code only, with no version or output file
+  - field: run.provenance_bundle_uri
+    seen: live
+    relation: close
+    key:
+      block: prov
+      group: Computation run
+      item: +provenance bundle uri
+    difference: one of several cloud fields folded into this key
+  - field: run.provenance_bundle_sha256
+    seen: live
+    relation: close
+    key:
+      block: prov
+      group: Computation run
+      item: +provenance bundle sha256
+    difference: one of several cloud fields folded into this key

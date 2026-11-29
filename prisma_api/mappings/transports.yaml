@@ -1,0 +1,172 @@
+endpoint: /api/v2/transports/
+group: tea_lca
+views:
+- server_status: live record
+  paths:
+  - /api/v2/transports/
+  - /api/v2/transports/{transport_id}/
+  read:
+    path: /transports/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: Transport
+    row:
+      id: id
+  blocks:
+  - ltrn
+  - tcor
+  - tvar
+  - cond
+  - pval
+  organisation_difference: one row per v2 transport type label carrying the unitary cost correlation coefficients, the carried-stream state, carrier capacity, design pressure and leakage as value/units column pairs (documentation lists only id and name); the ontology splits the label into transport_mode and carrier_kind (route_setting for pipelines) on a transport leg, puts the stream state in Conditions and the coefficients in a cost correlation, and has no item for carrier capacity, design pressure or leakage
+  reorganisation_hint: split name into mode, carrier kind and route setting picks, move the alpha coefficients with d_ref and m_ref into a cost correlation with its formula text and price basis, and document the served columns
+  fields:
+  - field: id
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: cloud row primary key; the ontology record ids are its own, not the cloud PK
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +row identifier
+  - field: name
+    seen: both
+    relation: close
+    key:
+      block: ltrn
+      group: Keys
+      item: +transport mode
+    difference: v2 transport type label (example 'ContainerBasedBarge'); the ltrn group 'Was a v2 transport type' gives ContainerBasedBarge, DedicatedBarge → barge + carrier_kind, so one cloud label carries two ontology picks (mode and carrier kind; route setting for pipelines)
+  - field: cost_alpha1
+    seen: live
+    relation: close
+    key:
+      block: tcor
+      group: Keys
+      item: coefficients
+    difference: 'coefficient alpha1 of the v2 unitary transport cost correlation (process/models/co2_transport/__init__.py:74-76, 179-201: alpha1 + alpha2/d for containerised modes, alpha1 + alpha2/d + alpha3/m for dedicated carriers, alpha1 + alpha2*(d/d_ref)^alpha3*(m/m_ref)^alpha4 for pipelines) giving EUR per tonne-kilometre (example float: 0.04); the ontology holds named coefficients in coeffs of a cost correlation, whose cost_level is picked from the capital cost levels, while this correlation prices an operating cost (the transport price on the stream, tvar price)'
+  - field: cost_alpha2
+    seen: live
+    relation: close
+    key:
+      block: tcor
+      group: Keys
+      item: coefficients
+    difference: 'coefficient alpha2 of the v2 unitary transport cost correlation (process/models/co2_transport/__init__.py:74-76, 179-201: alpha1 + alpha2/d for containerised modes, alpha1 + alpha2/d + alpha3/m for dedicated carriers, alpha1 + alpha2*(d/d_ref)^alpha3*(m/m_ref)^alpha4 for pipelines) giving EUR per tonne-kilometre (example float: 33.5); the ontology holds named coefficients in coeffs of a cost correlation, whose cost_level is picked from the capital cost levels, while this correlation prices an operating cost (the transport price on the stream, tvar price)'
+  - field: cost_alpha3
+    seen: live
+    relation: close
+    key:
+      block: tcor
+      group: Keys
+      item: coefficients
+    difference: 'coefficient alpha3 of the v2 unitary transport cost correlation (process/models/co2_transport/__init__.py:74-76, 179-201: alpha1 + alpha2/d for containerised modes, alpha1 + alpha2/d + alpha3/m for dedicated carriers, alpha1 + alpha2*(d/d_ref)^alpha3*(m/m_ref)^alpha4 for pipelines) giving EUR per tonne-kilometre (example NoneType: None); the ontology holds named coefficients in coeffs of a cost correlation, whose cost_level is picked from the capital cost levels, while this correlation prices an operating cost (the transport price on the stream, tvar price)'
+  - field: cost_alpha4
+    seen: live
+    relation: close
+    key:
+      block: tcor
+      group: Keys
+      item: coefficients
+    difference: 'coefficient alpha4 of the v2 unitary transport cost correlation (process/models/co2_transport/__init__.py:74-76, 179-201: alpha1 + alpha2/d for containerised modes, alpha1 + alpha2/d + alpha3/m for dedicated carriers, alpha1 + alpha2*(d/d_ref)^alpha3*(m/m_ref)^alpha4 for pipelines) giving EUR per tonne-kilometre (example NoneType: None); the ontology holds named coefficients in coeffs of a cost correlation, whose cost_level is picked from the capital cost levels, while this correlation prices an operating cost (the transport price on the stream, tvar price)'
+  - field: cost_d_ref
+    seen: live
+    relation: close
+    key:
+      block: tcor
+      group: Scaling law
+      item: +reference size · unit of the size variable
+    difference: reference distance the pipeline power-law form is normalised by (example null; v2 d_ref, process/models/co2_transport/__init__.py:75); the ontology reference_size is RP of the scaling law of one cost correlation, on its size variable
+  - field: cost_m_ref
+    seen: live
+    relation: close
+    key:
+      block: tcor
+      group: Scaling law
+      item: +reference size · unit of the size variable
+    difference: reference annual mass the pipeline power-law form is normalised by (example null; v2 m_ref, process/models/co2_transport/__init__.py:75-76); the ontology reference_size is RP of the scaling law of one cost correlation, on its size variable
+  - field: pressure_value
+    seen: live
+    relation: close
+    key:
+      block: cond
+      group: State and composition
+      item: pressure · Pa
+    unit_field: pressure_units
+    difference: pressure of the CO2 carried by this transport type (example 16.0 bar; meaning read from the name and the ltrn note that the pressure in a v2 transport type name, 7 or 15 barg, is the pressure of the carried stream); the ontology holds pressure in the condition set of the stream, not on the transport record; unit bar here, Pa in the ontology; gauge or absolute not stated; v2 co2_transport does not read it
+  - field: pressure_units
+    seen: live
+    relation: exact
+    key:
+      block: pval
+      group: Keys
+      item: unit
+    difference: 'none in meaning: the unit as reported of pressure_value (live example ''bar''); the cloud keeps it as a column beside its value field, the ontology as the unit key of the Value that holds the number'
+  - field: temperature_value
+    seen: live
+    relation: close
+    key:
+      block: cond
+      group: State and composition
+      item: temperature · K
+    unit_field: temperature_units
+    difference: temperature of the CO2 carried by this transport type (example -27.0 degC; meaning read from the name beside pressure_value); the ontology holds temperature in the condition set of the stream, not on the transport record; unit degC here, K in the ontology; v2 co2_transport does not read it
+  - field: temperature_units
+    seen: live
+    relation: exact
+    key:
+      block: pval
+      group: Keys
+      item: unit
+    difference: 'none in meaning: the unit as reported of temperature_value (live example ''degC''); the cloud keeps it as a column beside its value field, the ontology as the unit key of the Value that holds the number'
+  - field: carrier_capacity_value
+    seen: live
+    relation: exact
+    key:
+      block: ltrn
+      group: Keys
+      item: +carrier capacity · kg
+    unit_field: carrier_capacity_units
+  - field: carrier_capacity_units
+    seen: live
+    relation: exact
+    key:
+      block: pval
+      group: Keys
+      item: unit
+    difference: 'none in meaning: the unit as reported of carrier_capacity_value (live example ''ton''); the cloud keeps it as a column beside its value field, the ontology as the unit key of the Value that holds the number'
+  - field: design_pressure_value
+    seen: live
+    relation: exact
+    key:
+      block: cond
+      group: Design parameters
+      item: +design pressure · Pa
+    unit_field: design_pressure_units
+  - field: design_pressure_units
+    seen: live
+    relation: exact
+    key:
+      block: pval
+      group: Keys
+      item: unit
+    difference: 'none in meaning: the unit as reported of design_pressure_value (live example ''bar''); the cloud keeps it as a column beside its value field, the ontology as the unit key of the Value that holds the number'
+  - field: leakage_value
+    seen: live
+    relation: close
+    key:
+      block: ltrn
+      group: Keys
+      item: +leakage per length · 1/m · per species
+    unit_note: '%perKM'
+    unit_field: leakage_units
+    difference: one of several cloud fields folded into this key
+  - field: leakage_units
+    seen: live
+    relation: exact
+    key:
+      block: pval
+      group: Keys
+      item: unit
+    difference: 'none in meaning: the unit as reported of leakage_value (live example ''%perKM''); the cloud keeps it as a column beside its value field, the ontology as the unit key of the Value that holds the number'

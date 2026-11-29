@@ -1,0 +1,38 @@
+endpoint: /api/v2/utilities/
+group: tea_lca
+views:
+- server_status: live record
+  paths:
+  - /api/v2/utilities/
+  - /api/v2/utilities/{utility_id}/
+  read:
+    path: /utilities/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: Utility
+    row:
+      id: id
+  blocks:
+  - unit
+  - utype
+  - pbnd
+  organisation_difference: 'flat name catalogue whose labels combine a utility kind, a v2 generation-system name and a medium in one string; the ontology has no utility record: a utility is a unit operation of a Utility supply type or a background boundary stream'
+  reorganisation_hint: split the label into a unit operation type pick (Utility supply list) or a background_supply pick, plus the medium as a material key
+  fields:
+  - field: id
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: cloud row primary key; the ontology record ids are its own, not the cloud PK
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +row identifier
+  - field: name
+    seen: both
+    relation: close
+    key:
+      block: unit
+      group: Keys
+      item: +type
+    difference: 'catalogue label of a utility system (example ''cooling_AirCoolingGenerationSystem_air'': utility kind, a v2-style generation system name, medium); the ontology has no utility catalogue: a utility generating system modelled in the study is a unit operation whose type is picked from one list (Utility supply, here air_cooling), and a utility bought from outside is a background boundary stream with a background_supply pick'

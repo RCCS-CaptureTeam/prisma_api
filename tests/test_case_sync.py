@@ -367,3 +367,179 @@ def test_exactly_one_design(api):
         api.create_study_build()
     with pytest.raises(ValueError):
         api.create_study_build(graph=graph(), state={})
+
+
+# ── resolve: $data / $request inputs ─────────────────────────────────────────
+
+API_V2 = "https://prisma-platform.org/api/v2"
+DENSITY = "/material/property/pure#density"
+SPEC = {"get": "/cost-indices/", "params": {"year": 2024}, "take": "results[0].CEPCI", "unit": "1"}
+ZEOPP = {"endpoint": "/api/v2/carbon-zeopp/", "group": "science", "views": [{
+    "server_status": "live record", "paths": ["/api/v2/carbon-zeopp/"],
+    "read": {"path": "/carbon-zeopp/", "results": "results", "table": "Carbon_ZeoPP",
+             "filters": {"material": "mof"}, "row": {"id": "id", "material": "mof"}},
+    "blocks": ["dset", "ppure"],
+    "fields": [{"field": "id", "seen": "both", "relation": "close", "key": {"block": "dset", "group": "Keys", "item": "id"}},
+               {"field": "mof", "seen": "both", "relation": "close", "key": {"block": "dset", "group": "Keys", "item": "+material"}},
+               {"field": "Density_g_per_cm3", "seen": "both", "relation": "close", "unit": "g/cm3",
+                "key": {"block": "ppure", "group": "All phases", "item": "density"}}]}]}
+
+
+@pytest.fixture
+def ref_maps(tmp_path, monkeypatch):
+    import shutil
+
+    import yaml
+
+    from prisma_api import data_access as da
+    folder = tmp_path / "mappings"
+    folder.mkdir()
+    for name in ("items.csv", "SOURCE.json"):
+        shutil.copy(da.FOLDER / name, folder / name)
+    (folder / "carbon-zeopp.yaml").write_text(yaml.safe_dump(ZEOPP, sort_keys=False), encoding="utf-8")
+    monkeypatch.setattr(da, "_package_maps", lambda: da._load(folder))
+
+
+def ref_doc():
+    doc = graph()
+    doc["graph"]["nodes"][0]["config"]["cepci"] = {"$request": SPEC}
+    doc["graph"]["nodes"][1]["config"] = {
+        "rho": {"$data": DENSITY, "material": "LAGNAK"},
+        "sorbent": {"$data": "/material/property", "name": "LAGNAK", "binding": "sorbent", "override": {"cp": 0.9}}}
+    return doc
+
+
+@pytest.fixture
+def ref_case(tmp_path):
+    folder = tmp_path / "cases" / "dac_ref"
+    folder.mkdir(parents=True)
+    (folder / "bindings.yaml").write_text(f"sorbent:\n  rho: {{key: '{DENSITY}', unit: kg/m3}}\n", encoding="utf-8")
+    path = folder / "dac_ref.json"
+    path.write_text(json.dumps(ref_doc(), indent=2) + "\n")
+    return path
+
+
+def add_cloud(density=1.2, cepci=800.0):
+    resp_lib.add(resp_lib.GET, f"{API_V2}/cost-indices/", json={"results": [{"year": 2024, "CEPCI": cepci}]},
+                 match=[resp_lib.matchers.query_param_matcher({"year": "2024"})])
+    resp_lib.add(resp_lib.GET, f"{API_V2}/carbon-zeopp/", json={"results": [{"id": 1, "mof": "LAGNAK", "Density_g_per_cm3": density}]},
+                 match=[resp_lib.matchers.query_param_matcher({"mof": "LAGNAK"})])
+    resp_lib.add(resp_lib.GET, f"{API_V2}/table-timestamps/", json={"timestamps": {"Carbon_ZeoPP": "2026-11-01T10:00:00Z"}})
+
+
+@resp_lib.activate
+def test_resolve_writes_the_resolved_case_and_the_lock(ref_maps, ref_case, api, tmp_path):
+    add_cloud()
+    lock = cs.resolve(api, ref_case, ref_case.with_name("bindings.yaml"))
+    resolved_path = ref_case.with_name("dac_ref" + cs.RESOLVED_SUFFIX)
+    lock_path = ref_case.with_name("dac_ref" + cs.LOCK_SUFFIX)
+    resolved = json.loads(resolved_path.read_text())
+    assert resolved_path.read_text() == json.dumps(resolved, indent=2) + "\n"
+    assert lock_path.read_text() == json.dumps(lock, indent=2) + "\n"
+    assert resolved["graph"]["nodes"][0]["config"] == {"hours_per_year": 8500, "cepci": 800.0}
+    cfg = resolved["graph"]["nodes"][1]["config"]
+    assert cfg["rho"] == 1.2 and cfg["sorbent"] == {"rho": pytest.approx(1200.0), "cp": 0.9}
+    assert [r["path"] for r in lock["references"]] == [
+        "/graph/nodes/0/config/cepci", "/graph/nodes/1/config/rho", "/graph/nodes/1/config/sorbent"]
+    assert lock["references"][1]["rows"][0]["table_timestamp"] == "2026-11-01T10:00:00Z"
+    assert json.loads(ref_case.read_text()) == ref_doc()
+    out = tmp_path / "out"
+    cs.resolve(api, ref_case, {"sorbent": {"rho": DENSITY}}, out=out)
+    assert json.loads((out / "dac_ref.resolved.json").read_text())["graph"]["nodes"][1]["config"]["sorbent"] == {
+        "rho": 1.2, "cp": 0.9}
+    assert (out / "dac_ref.lock.json").is_file()
+
+
+@resp_lib.activate
+def test_lock_changes_lists_changed_values_and_rows(ref_maps, ref_case, api):
+    with pytest.raises(cs.SyncError, match="no lock file"):
+        cs.lock_changes(api, ref_case, ref_case.with_name("bindings.yaml"))
+    add_cloud()
+    cs.resolve(api, ref_case, ref_case.with_name("bindings.yaml"))
+    lock_path = ref_case.with_name("dac_ref.lock.json")
+    before = lock_path.read_text(), ref_case.with_name("dac_ref.resolved.json").read_text()
+    assert cs.lock_changes(api, ref_case, ref_case.with_name("bindings.yaml")) == []
+    resp_lib.reset()
+    add_cloud(density=1.3)
+    changes = cs.lock_changes(api, ref_case, ref_case.with_name("bindings.yaml"))
+    assert [c["path"] for c in changes] == ["/graph/nodes/1/config/rho", "/graph/nodes/1/config/sorbent"]
+    assert (changes[0]["was"]["value"], changes[0]["now"]["value"]) == (1.2, 1.3)
+    assert changes[0]["was"]["hashes"] != changes[0]["now"]["hashes"]
+    assert (lock_path.read_text(), ref_case.with_name("dac_ref.resolved.json").read_text()) == before
+
+
+@resp_lib.activate
+def test_cli_resolve_and_check(ref_maps, ref_case, api, monkeypatch, capsys):
+    class Api:
+        v2 = api
+    monkeypatch.setattr("prisma_api.init", lambda local_dev=False: Api)
+    binding = str(ref_case.with_name("bindings.yaml"))
+    add_cloud()
+    assert cs.main(["resolve", str(ref_case), "--binding", binding]) == 0
+    out = capsys.readouterr().out
+    assert "dac_ref.resolved.json" in out and "dac_ref.lock.json" in out and "references: 3" in out
+    assert cs.main(["resolve", str(ref_case), "--binding", binding, "--check"]) == 0
+    assert "in step with the lock" in capsys.readouterr().out
+    resp_lib.reset()
+    add_cloud(cepci=810.0)
+    assert cs.main(["resolve", str(ref_case), "--binding", binding, "--check"]) == 1
+    assert "/graph/nodes/0/config/cepci: 800.0 -> 810.0" in capsys.readouterr().out
+    assert cs.main(["resolve", str(ref_case), "--binding", binding, "--check", "--json"]) == 1
+    assert json.loads(capsys.readouterr().out)[0]["now"]["value"] == 810.0
+    assert cs.main(["resolve", str(ref_case), "--json"]) == 2
+    assert "binding 'sorbent' is not in the bindings" in capsys.readouterr().err
+
+
+@resp_lib.activate
+def test_lock_changes_lists_a_row_change_with_the_same_value(ref_maps, ref_case, api, monkeypatch, capsys):
+    binding = ref_case.with_name("bindings.yaml")
+    add_cloud()
+    cs.resolve(api, ref_case, binding)
+    resp_lib.reset()
+    resp_lib.add(resp_lib.GET, f"{API_V2}/cost-indices/", json={"results": [{"year": 2024, "CEPCI": 800.0}]})
+    resp_lib.add(resp_lib.GET, f"{API_V2}/carbon-zeopp/",
+                 json={"results": [{"id": 1, "mof": "LAGNAK", "Density_g_per_cm3": 1.2, "Round": 2}]})
+    resp_lib.add(resp_lib.GET, f"{API_V2}/table-timestamps/", json={"timestamps": {"Carbon_ZeoPP": "2026-11-01T10:00:00Z"}})
+    changes = cs.lock_changes(api, ref_case, binding)
+    assert [c["path"] for c in changes] == ["/graph/nodes/1/config/rho", "/graph/nodes/1/config/sorbent"]
+    assert changes[0]["was"]["value"] == changes[0]["now"]["value"] == 1.2
+    assert changes[0]["was"]["hashes"] != changes[0]["now"]["hashes"]
+
+    class Api:
+        v2 = api
+    monkeypatch.setattr("prisma_api.init", lambda local_dev=False: Api)
+    assert cs.main(["resolve", str(ref_case), "--binding", str(binding), "--check"]) == 1
+    assert "/graph/nodes/1/config/rho: 1.2 -> 1.2 (rows changed)" in capsys.readouterr().out
+
+
+@resp_lib.activate
+def test_a_case_without_references_resolves_to_an_empty_lock(api, tmp_path):
+    path = tmp_path / "plain.json"
+    path.write_text(json.dumps(graph(), indent=2) + "\n")
+    assert cs.resolve(api, path)["references"] == []
+    assert json.loads(path.with_name("plain.resolved.json").read_text()) == graph()
+    assert cs.lock_changes(api, path) == []
+
+
+def test_a_file_that_is_not_a_lock_is_a_sync_error(api, tmp_path, monkeypatch, capsys):
+    path = tmp_path / "bad.json"
+    path.write_text(json.dumps(graph()) + "\n")
+    class Api:
+        v2 = api
+    monkeypatch.setattr("prisma_api.init", lambda local_dev=False: Api)
+    for text in ("[]", '{"references": [{"value": 1}]}', '{"references": 3}'):
+        path.with_name("bad.lock.json").write_text(text)
+        with pytest.raises(cs.SyncError, match="is not a lock file"):
+            cs.lock_changes(api, path)
+        assert cs.main(["resolve", str(path), "--check"]) == 2
+        assert "is not a lock file" in capsys.readouterr().err
+
+
+def test_cli_resolve_reports_a_request_error_with_exit_1(ref_case, api, monkeypatch, capsys):
+    class Api:
+        v2 = api
+    monkeypatch.setattr("prisma_api.init", lambda local_dev=False: Api)
+    monkeypatch.setattr(cs, "resolve", lambda *a, **k: (_ for _ in ()).throw(requests.HTTPError("500 Server Error")))
+    assert cs.main(["resolve", str(ref_case)]) == 1
+    out = capsys.readouterr()
+    assert (out.out, out.err.strip()) == ("", "500 Server Error")

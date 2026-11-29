@@ -1,0 +1,80 @@
+endpoint: /api/v2/cost-indices/
+group: tea_lca
+views:
+- server_status: live record
+  paths:
+  - /api/v2/cost-indices/
+  - /api/v2/cost-indices/{index_id}/
+  read:
+    path: /cost-indices/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: Cost_Indices
+    filters:
+      price_year: year
+    row:
+      id: id
+      price_year: Year
+  blocks:
+  - tesc
+  - tpb
+  organisation_difference: wide yearly table with one column per named series (HIPC, CEPCI) and one exchange-rate column; the ontology holds, per conversion record between two price bases, a named index with two values (from, to) and one exchange rate with its date and source
+  reorganisation_hint: reshape to long form (series name picked from the tesc cost index lists, year, value) and move exchange rates to their own rows with currency pair, direction, date and source; update the documentation (year/index) to the served columns
+  fields:
+  - field: id
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: cloud row primary key; the ontology record ids are its own, not the cloud PK
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +row identifier
+  - field: year
+    seen: documented
+    relation: close
+    key:
+      block: tpb
+      group: Keys
+      item: price year · calendar year; a period is its low and high
+    difference: cloud year of one cost index value in a yearly series; the ontology has no index series, the year enters as the price_year of the from and to price bases of a conversion; the live record spells this column Year (separate entry)
+  - field: index
+    seen: documented
+    relation: close
+    key:
+      block: tesc
+      group: Cost year and currency
+      item: +cost index value from · 1
+    difference: cloud holds one unnamed index value per year (index name, e.g. CEPCI, not stated); the ontology holds two values of a named cost index (cost_index_name) per conversion record; not in the live record, which carries one column per named series (HIPC, CEPCI) and an exchange-rate column instead
+  - field: Year
+    seen: live
+    relation: close
+    key:
+      block: tpb
+      group: Keys
+      item: price year · calendar year; a period is its low and high
+    difference: 'the documented column ''year'' as served (spelling differs); year of each index value and exchange rate in the series (example 2014); the ontology has no index series: the year enters as price_year of the from and to price bases of a conversion record, and as exchange_rate_date for the rate'
+  - field: HIPC
+    seen: live
+    relation: close
+    key:
+      block: tesc
+      group: Cost year and currency
+      item: +cost index value from · 1
+    difference: 'value in Year of a consumer-price series named HIPC (example 99.9 for 2014); v2 uses the same name for the EU harmonised consumer-price index (process/models/geological_storage/__init__.py:121-124, _HIPC_TARGET_2019 = 105.42, ''#: Harmonised consumer-price index, EU''); the ontology holds two values of a named index per conversion record (from and to), with cost_index_name picked as ''Harmonised consumer-price index, EU'', not a yearly series'
+  - field: CEPCI
+    seen: live
+    relation: close
+    key:
+      block: tesc
+      group: Cost year and currency
+      item: +cost index value from · 1
+    difference: value in Year of the Chemical Engineering Plant Cost Index (example 576.1 for 2014; composite or sub-index not stated); v2 uses a CEPCI value as an escalation input (process/models/mineralisation/__init__.py:1775, _CEPCI_2019 = 607.5); the ontology holds two values of the named index per conversion record, with cost_index_name picked from the Cost index list, not a yearly series
+  - field: UStoEUR_FX
+    seen: live
+    relation: close
+    key:
+      block: tesc
+      group: Cost year and currency
+      item: +exchange rate · 1
+    difference: 'yearly US dollar to euro exchange rate (example 1.33 for 2014); direction not stated by the cloud: v2 multiplies a US-dollar cost by UStoEUR[2019] = 1.12 (process/models/pump/__init__.py:185-187), the ontology direction (currency converted to per currency converted from); the ontology holds one rate per conversion record with its exchange_rate_date and exchange_rate_source, not a yearly series'

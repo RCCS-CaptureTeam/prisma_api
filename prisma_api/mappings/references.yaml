@@ -1,0 +1,86 @@
+endpoint: /api/v2/references/
+group: catalog
+views:
+- server_status: live record
+  paths:
+  - /api/v2/references/
+  - /api/v2/references/{ref_id}/
+  read:
+    path: /references/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: Reference
+    row:
+      id: id
+      source: Doi
+  blocks:
+  - vsrc
+  organisation_difference: Standalone reference table with capitalised field names (live row mostly null); the tree holds the source inside each Provenance record (source_ref, source_kind).
+  reorganisation_hint: Add a source kind column and treat Doi/Name as source_ref; rename fields to lower case.
+  fields:
+  - field: count
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: 'pagination: total number of matching records'
+    key:
+      block: dbrec
+      group: Lists and pagination
+      item: +record count
+  - field: results
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: 'pagination: page of records'
+    key:
+      block: dbrec
+      group: Lists and pagination
+      item: +page of records
+  - field: id
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: reference primary key
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +row identifier
+  - field: Name
+    seen: both
+    relation: close
+    key:
+      block: vsrc
+      group: Keys
+      item: +source bibliographic id
+    difference: short name of the reference (e.g. IPCC AR6); the tree source_ref is a bibliographic id
+  - field: Doi
+    seen: both
+    relation: close
+    key:
+      block: vsrc
+      group: Keys
+      item: +source bibliographic id
+    difference: DOI only; the tree source_ref is any bibliographic id
+  - field: Url
+    seen: both
+    relation: exact
+    key:
+      block: vsrc
+      group: Keys
+      item: +source url
+  - field: Description
+    seen: both
+    relation: close
+    key:
+      block: shr
+      group: Free text and labels
+      item: +description
+    difference: one of several cloud fields folded into this key
+  - field: Year
+    seen: both
+    relation: close
+    key:
+      block: vsrc
+      group: Standard keys
+      item: +standard edition year
+    difference: year of any reference; the tree has a year only for the edition of a standard

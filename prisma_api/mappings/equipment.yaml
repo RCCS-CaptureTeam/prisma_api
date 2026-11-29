@@ -1,0 +1,238 @@
+endpoint: /api/v2/equipment/
+group: process
+views:
+- server_status: live record
+  paths:
+  - /api/v2/equipment/
+  - /api/v2/equipment/{equip_id}/
+  - /api/v2/tea-equipment/
+  - /api/v2/tea-equipment/{id}/
+  read:
+    path: /equipment/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: Equipment
+    row:
+      id: id
+  blocks:
+  - unit
+  - tcor
+  - linf
+  - pval
+  - vsrc
+  organisation_difference: one wide equipment row nesting performance coefficients, a weight correlation, a cost correlation and a list of design rows; ontology names equipment on the unit, holds design values as Values on the unit and costs it in a separate Cost correlation record
+  reorganisation_hint: serve cost as a cost-correlation record with its price basis, serve design_params as Values with a quantity name from the Conditions list, and give performance coefficients a units column and a home on the unit model
+  fields:
+  - field: id
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: cloud row primary key
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +row identifier
+  - field: name
+    seen: both
+    relation: close
+    key:
+      block: unit
+      group: Keys
+      item: +equipment
+    difference: name of a row of an equipment catalog ('Blower A') vs the equipment named on the unit operation it realises; live example 'BackPressureSteamTurbine_1' is a numbered variant of one equipment model in the v1 registry (build_tea.py:103)
+  - field: group
+    seen: both
+    relation: close
+    key:
+      block: tcor
+      group: Keys
+      item: unit type
+    difference: free equipment group ('Blower') vs a unit operation type pick (e.g. +fan, compressor) of the cost correlation; group is set only for names that start with a key of equipment_group.yaml (Blower, DirectContactCooler), live null (build_tea.py:105-112)
+  - field: performance
+    seen: live
+    relation: close
+    key:
+      block: unit
+      group: Keys
+      item: +performance model coefficients · name, Value
+    difference: one of several cloud fields folded into this key
+  - field: weight
+    seen: live
+    relation: exact
+    key:
+      block: unit
+      group: Keys
+      item: +weight correlation coefficients · name, Value
+  - field: cost
+    seen: live
+    relation: close
+    key:
+      block: tcor
+      group: Keys
+      item: coefficients
+    difference: nested cost record of the equipment (A0-A5, base_region, base_year, cepci_ref, description; live null for this row) vs the named coefficients of a Cost correlation record; the ontology splits region and year into the correlation's price_basis and cepci_ref into cost_index_name
+  - field: design_params
+    seen: live
+    relation: close
+    key:
+      block: unit
+      group: Keys
+      item: +design parameters
+    difference: list of design rows (D1..Dn) of the equipment, each a free-named quantity with units, limits and fixed / in_cost / in_design flags; the ontology picks design parameters from the Conditions groups Design parameters and Geometry and holds each as a Value on the unit
+  - field: performance.a0
+    seen: live
+    relation: close
+    key:
+      block: unit
+      group: Keys
+      item: +performance model coefficients · name, Value
+    unit: MW
+    difference: one of several cloud fields folded into this key
+  - field: performance.a1
+    seen: live
+    relation: close
+    key:
+      block: unit
+      group: Keys
+      item: +performance model coefficients · name, Value
+    unit: MW/K
+    difference: one of several cloud fields folded into this key
+  - field: performance.a2
+    seen: live
+    relation: close
+    key:
+      block: unit
+      group: Keys
+      item: +performance model coefficients · name, Value
+    unit_note: '[-]'
+    unit: '1'
+    difference: one of several cloud fields folded into this key
+  - field: performance.a3
+    seen: live
+    relation: close
+    key:
+      block: unit
+      group: Keys
+      item: +performance model coefficients · name, Value
+    unit: 1/K
+    difference: one of several cloud fields folded into this key
+  - field: performance.aL
+    seen: live
+    relation: close
+    key:
+      block: unit
+      group: Keys
+      item: +performance model coefficients · name, Value
+    unit_note: '[-]'
+    unit: '1'
+    difference: one of several cloud fields folded into this key
+  - field: performance.atotal
+    seen: live
+    relation: close
+    key:
+      block: unit
+      group: Keys
+      item: +performance model coefficients · name, Value
+    difference: atotal is one more named entry of the steam-turbine performance file (live 0.1376). Its meaning is not stated by any source read, and v2 reads only a0, a1, a2, a3, aL and bL (PrISMa-2/ontology-wt/src/prisma_v2/process/models/steam_turbine/__init__.py:287-289). The item is a proposed key now in tree unit-unit-operation.yaml:205.
+  - field: performance.bL
+    seen: live
+    relation: close
+    key:
+      block: unit
+      group: Keys
+      item: +performance model coefficients · name, Value
+    unit: 1/K
+    difference: one of several cloud fields folded into this key
+  - field: performance.btotal
+    seen: live
+    relation: close
+    key:
+      block: unit
+      group: Keys
+      item: +performance model coefficients · name, Value
+    difference: btotal is one more named entry of the steam-turbine performance file (live 0.001015). Its meaning is not stated by any source read, and v2 reads only a0, a1, a2, a3, aL and bL (PrISMa-2/ontology-wt/src/prisma_v2/process/models/steam_turbine/__init__.py:287-289). The item is a proposed key now in tree unit-unit-operation.yaml:205.
+  - field: design_params[].id
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: cloud row primary key of a design row
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +row identifier
+  - field: design_params[].key
+    seen: live
+    relation: close
+    key:
+      block: tcor
+      group: Keys
+      item: size variable
+    difference: slot label D1..Dn of a design row; D1 is the correlation's d1 only when in_cost is true (InletVolFlowRate D1 in_cost true; ShaftPower D1 in_cost false), and v1 counts units against D1 only through in_cost rows
+  - field: design_params[].name
+    seen: live
+    relation: close
+    key:
+      block: pval
+      group: Keys
+      item: +quantity
+    difference: free quantity name of the design row ('InletVolFlowRate', 'ShaftPower') vs a quantity name picked from the Conditions list (e.g. volumetric_flow_rate)
+  - field: design_params[].units
+    seen: live
+    relation: exact
+    key:
+      block: pval
+      group: Keys
+      item: unit
+    difference: spelling units vs unit; '[-]' is served as '-'
+  - field: design_params[].lower_limit
+    seen: live
+    relation: close
+    key:
+      block: pval
+      group: Keys
+      item: low
+    unit_note: value of the units field in the same row
+    unit_field: design_params[].units
+    difference: lower end of the allowed range of one design quantity (v1 flags a value outside lower..upper, equipment.py:429-438); for a fixed row v1 takes the midpoint of lower and upper as the value (equipment.py:325-334), so equal limits mark a fixed value
+  - field: design_params[].upper_limit
+    seen: live
+    relation: close
+    key:
+      block: pval
+      group: Keys
+      item: high
+    unit_note: value of the units field in the same row
+    unit_field: design_params[].units
+    difference: upper end of the allowed range of one design quantity; on an in_cost row v1 also reads it as the per-unit size cap, num_equipment = ceil(CostVar / UpperLimit) (equipment.py:729), which is the tcor upper_limit
+  - field: design_params[].fixed
+    seen: live
+    relation: close
+    key:
+      block: pval
+      group: Status
+      item: provided
+    difference: flag 'true if variable is a fixed assumption to design calculation' (v1); a fixed row takes its value from the limits, a free row is set by the case; the ontology records the split as Value status provided vs required
+  - field: design_params[].in_cost
+    seen: live
+    relation: close
+    key:
+      block: tcor
+      group: Keys
+      item: size variable
+    difference: flag 'true if variable is an input to cost correlation' (v1) on one design row; the ontology names the cost input quantity on the correlation as size_variable / size_variable_2 instead of flagging rows
+  - field: design_params[].in_design
+    seen: live
+    relation: close
+    key:
+      block: unit
+      group: Keys
+      item: +design parameters
+    difference: flag 'true if variable is an input to design calculation' (v1) on one design row; the ontology lists such quantities as the unit's design_parameters
+  - field: design_params[].reference
+    seen: live
+    relation: close
+    key:
+      block: vsrc
+      group: Keys
+      item: +source bibliographic id
+    difference: DOI URL of the source stored on each design row; the ontology attaches a Source record (source_ref) through Provenance on the Value

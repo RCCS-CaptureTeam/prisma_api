@@ -1,0 +1,319 @@
+endpoint: /api/v2/datasets/
+group: science
+views:
+- server_status: 404 on list path
+  paths:
+  - /api/v2/datasets/ingest/
+  - /api/v2/datasets/trees/
+  - /api/v2/datasets/trees/{package}/
+  - /api/v2/datasets/{slug}/versions/
+  - /api/v2/datasets/targets/
+  blocks: []
+  organisation_difference: dataset-package management (ingest report, folder trees, versions, manifest targets); cloud data management with no ontology counterpart
+  fields:
+  - field: ok
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: ingest report verdict
+    key:
+      block: dbrec
+      group: Runs and timestamps
+      item: +run status
+  - field: counts
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: counts per table in the ingest report
+    key:
+      block: dbrec
+      group: Write and ingest responses
+      item: +write counter
+  - field: runs
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: runs in the ingest report
+    key:
+      block: dbrec
+      group: Write and ingest responses
+      item: +response report item
+  - field: warnings
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: ingest report warnings
+    key:
+      block: dbrec
+      group: Write and ingest responses
+      item: +write error
+  - field: errors
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: ingest report errors
+    key:
+      block: dbrec
+      group: Write and ingest responses
+      item: +write error
+  - field: dry_run
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: echo of the dry-run flag
+    key:
+      block: dbrec
+      group: Write and ingest responses
+      item: +write flag
+  - field: sync_run
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: present in a mock apply response
+    key:
+      block: dbrec
+      group: Write and ingest responses
+      item: +response report item
+  - field: version
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: 'dataset-package version record made by the upload | other path: version number'
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +dataset package
+  - field: package
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: id of a registered dataset folder tree
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +dataset package
+  - field: dataset
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: dataset-package slug
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +dataset package
+  - field: files
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: file count or file rows of the tree
+    key:
+      block: dbrec
+      group: Stored files and sync sources
+      item: +stored file
+  - field: selected
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: ticked file count
+    key:
+      block: dbrec
+      group: Stored files and sync sources
+      item: +stored file
+  - field: has_zip
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: whether an applied zip is kept
+    key:
+      block: dbrec
+      group: Write and ingest responses
+      item: +write flag
+  - field: url
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: dataset page link on the server
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +dataset package
+  - field: tags
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: dataset-package tags
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +dataset package
+  - field: bumped
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: new major version made by the tree
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +dataset package
+  - field: title
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: dataset-package title
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +dataset package
+  - field: lineage
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: slugs of the dataset-package versions
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +dataset package
+  - field: columns
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: column names of the file rows
+    key:
+      block: dbrec
+      group: Stored files and sync sources
+      item: +stored file
+  - field: results
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: 'list envelope of registered trees | other path: list envelope of versions'
+    key:
+      block: dbrec
+      group: Lists and pagination
+      item: +page of records
+  - field: count
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: version count
+    key:
+      block: dbrec
+      group: Lists and pagination
+      item: +record count
+  - field: latest
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: slug of the newest version
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +dataset package
+  - field: kind
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: 'version kind | other path: target kind'
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +dataset package
+  - field: created_at
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: creation time
+    key:
+      block: dbrec
+      group: Runs and timestamps
+      item: +record timestamp
+  - field: summary
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: one-line change summary
+    key:
+      block: shr
+      group: Free text and labels
+      item: +description
+  - field: changes
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: what the upload changed
+    key:
+      block: dbrec
+      group: Write and ingest responses
+      item: +response report item
+  - field: _schema
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: catalogue schema id
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +schema identifier
+  - field: manifest_schema
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: manifest schema id
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +schema identifier
+  - field: defaults
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: server defaults of the manifest
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +schema definition
+  - field: targets
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: target name -> {kind, description, keys, fields}
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +field container
+  - field: description
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: target description
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +schema definition
+  - field: keys
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: allowed source keys of a target
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +schema definition
+  - field: fields
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: server schema of a target's fields (type, help)
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +schema definition
+  - field: reference_system_kinds
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: allowed reference_systems kind values
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +schema definition

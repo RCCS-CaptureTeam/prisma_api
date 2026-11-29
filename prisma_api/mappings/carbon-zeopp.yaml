@@ -1,0 +1,117 @@
+endpoint: /api/v2/carbon-zeopp/
+group: science
+views:
+- server_status: live record
+  paths:
+  - /api/v2/carbon-zeopp/
+  - /api/v2/carbon-zeopp/{item_id}/
+  read:
+    path: /carbon-zeopp/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: Carbon_ZeoPP
+    filters:
+      material: mof
+    row:
+      id: id
+      material: mof
+      species: molecule
+    fixed:
+      origin: theoretical
+  blocks:
+  - dset
+  - psol
+  - ppure
+  - struct
+  organisation_difference: 'mixed: one row per (MOF, Molecule, mof_ref, Round) holds crystal density and heat capacity (ppure), void fraction (psol) and a structure flag (struct); the ontology spreads these over blocks, one dataset per item, with density basis as a key'
+  reorganisation_hint: split density, void fraction and heat capacity into their own pure-phase datasets with density basis crystallographic, give units in a column, and drop molecule from a geometry row or state its role
+  fields:
+  - field: id
+    seen: both
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: id
+    difference: cloud DB row id of one geometry row (v2 zeopp_id); one row holds geometry, density and heat capacity where an ontology dataset names one property item
+  - field: mof
+    seen: both
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: +material
+    difference: names the material by its MOF name string; the ontology points to a material key (mat id)
+  - field: pld
+    seen: documented
+    relation: close
+    key:
+      block: psol
+      group: Pore
+      item: +pore diameter
+    difference: Zeo++ pld (pore limiting diameter by Zeo++ naming; meaning and unit not stated in prisma_api); the ontology pore diameter is one characteristic size with a size-measure pick and has no limiting vs largest-cavity distinction
+  - field: good_structure
+    seen: both
+    relation: close
+    key:
+      block: struct
+      group: Crystal
+      item: structure quality
+    difference: boolean good/bad flag of the structure used; the ontology item is a text statement of phase purity or crystallinity
+  - field: molecule
+    seen: both
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: species
+    difference: names the species by its molecule name string; the ontology species is a material key; on a geometry row its role (probe or paired adsorbate) is not stated
+  - field: sim_or_exp
+    seen: documented
+    relation: exact
+    key:
+      block: dset
+      group: Keys
+      item: origin · How obtained pick (Provenance · How obtained)
+    difference: spelled sim_or_exp; read by v2 only as a fallback origin marker
+  - field: Density_g_per_cm3
+    seen: both
+    relation: exact
+    key:
+      block: ppure
+      group: All phases
+      item: density
+    unit: g/cm3
+    difference: unit g/cm3 vs canonical kg/m3 (v2 multiplies by 1000.0); density basis crystallographic (unit cell); tree old name Density [g/cm^3]
+  - field: POAVF
+    seen: both
+    relation: close
+    key:
+      block: psol
+      group: Pore
+      item: void fraction
+    difference: probe-occupiable accessible volume fraction of the crystal (v2 maps it to crystal_void_fraction); the ontology void fraction counts all volume not occupied by solid, density basis crystallographic
+  - field: Cp_J_per_gK
+    seen: both
+    relation: exact
+    key:
+      block: ppure
+      group: All phases
+      item: heat capacity
+    unit: J/(g·K)
+    difference: unit J/g.K (numerically kJ/kg/K); tree old name Cp [J/g.K]
+  - field: mof_ref
+    seen: live
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: id
+    difference: string label of the data variant of the material ('691978', 'Zeolite_13X_exp') that with MOF, Molecule and Round keys a row (API_reference_V2_raw.md:424-425); the ontology id is the record id of one dataset
+  - field: Round
+    seen: live
+    relation: exact
+    key:
+      block: dset
+      group: Keys
+      item: +round

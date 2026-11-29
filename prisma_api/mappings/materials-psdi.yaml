@@ -1,0 +1,327 @@
+endpoint: /api/v2/materials-psdi/
+group: catalog
+views:
+- server_status: live record
+  paths:
+  - /api/v2/materials-psdi/
+  - /api/v2/materials-psdi/{material_id}/
+  read:
+    path: /materials-psdi/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: MOF
+    filters:
+      material: name
+    row:
+      id: id
+      material: name
+  blocks:
+  - mat
+  - struct
+  - ident
+  - ppure
+  - pval
+  organisation_difference: 'Flattened identity row: six formula conventions, SMILES, symmetry, cell geometry as arrays and linker/node chemistry in one row (most null in the live row), where the tree holds one formula under ident Identifiers and the symmetry and cell under struct Crystal.'
+  reorganisation_hint: Split into an identity record (name, one formula, SMILES) and a structure record (space group, lattice parameters, linker, node); keep one formula convention per item or add a convention label; add units to cell_volume and cell_lengths.
+  fields:
+  - field: count
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: 'pagination: total number of matching records'
+    key:
+      block: dbrec
+      group: Lists and pagination
+      item: +record count
+  - field: results
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: 'pagination: page of records'
+    key:
+      block: dbrec
+      group: Lists and pagination
+      item: +page of records
+  - field: id
+    seen: both
+    relation: exact
+    key:
+      block: mat
+      group: Keys
+      item: id
+    difference: integer primary key of the material record; live id 15248 equals materials.id 15248 for the same name 010_bcg+N131+14_charge, so it is the same material key as the materials root
+  - field: name
+    seen: both
+    relation: exact
+    key:
+      block: mat
+      group: Keys
+      item: name
+    difference: label of the material record (example '010_bcg+N131+14_charge', identical to materials.name of the same id)
+  - field: cif_url
+    seen: both
+    relation: close
+    key:
+      block: struct
+      group: Keys
+      item: file
+    difference: URL of the CIF, a locator of the structure file rather than the file reference itself
+  - field: cif_filename
+    seen: both
+    relation: close
+    key:
+      block: struct
+      group: Keys
+      item: file
+    difference: file name of the CIF, not the file itself
+  - field: formula_descriptive
+    seen: both
+    relation: close
+    key:
+      block: ident
+      group: Identifiers
+      item: +formula
+    difference: one named formula convention (descriptive); the tree item does not tell conventions apart; meaning not stated in the inventory beyond the group description
+  - field: formula_hill
+    seen: both
+    relation: close
+    key:
+      block: ident
+      group: Identifiers
+      item: +formula
+    difference: formula written in Hill order, one convention of the formula; meaning not stated in the inventory beyond the group description
+  - field: formula_reduced
+    seen: both
+    relation: close
+    key:
+      block: ident
+      group: Identifiers
+      item: +formula
+    difference: formula reduced to the smallest integer element ratio, not the formula of the whole cell content; meaning not stated in the inventory beyond the group description
+  - field: formula_anonymous
+    seen: both
+    relation: close
+    key:
+      block: ident
+      group: Identifiers
+      item: +formula
+    difference: anonymised prototype formula (element symbols replaced by A, B, C...), a pattern of the formula rather than the formula; meaning not stated in the inventory beyond the group description
+  - field: formula
+    seen: both
+    relation: close
+    key:
+      block: ident
+      group: Identifiers
+      item: +formula
+    difference: unit-cell content formula (example 'C224H160Cl8F96Mn20N128', the same string as the cifs chemical_formula_sum of this material), not reduced to a formula unit; the tree item does not fix the normalisation
+  - field: formula_calculated
+    seen: both
+    relation: close
+    key:
+      block: ident
+      group: Identifiers
+      item: +formula
+    difference: formula computed from the structure rather than stated; meaning not stated in the inventory beyond the group description
+  - field: chemical_name
+    seen: both
+    relation: close
+    key:
+      block: ident
+      group: Keys
+      item: name
+    difference: meaning not stated by prisma_api; matched on name
+  - field: periodic_dimensions
+    seen: both
+    relation: exact
+    key:
+      block: struct
+      group: Crystal
+      item: +periodic dimensions · 1
+  - field: smiles
+    seen: both
+    relation: close
+    key:
+      block: ident
+      group: Identifiers
+      item: SMILES
+    difference: SMILES string given for a framework material (example '[Zn]'); the tree item is the SMILES of a molecule; meaning not stated in the inventory beyond the group description
+  - field: spacegroup_hm
+    seen: both
+    relation: exact
+    key:
+      block: struct
+      group: Crystal
+      item: +space group
+    difference: same quantity, Hermann-Mauguin symbol of the space group (documented example 'P 21/c'; live null)
+  - field: spacegroup_hall
+    seen: both
+    relation: close
+    key:
+      block: struct
+      group: Crystal
+      item: +space group
+    difference: Hall symbol of the space group, a different notation from the Hermann-Mauguin symbol; meaning not stated in the inventory beyond the group description
+  - field: spacegroup_number
+    seen: both
+    relation: close
+    key:
+      block: struct
+      group: Crystal
+      item: +space group
+    difference: International Tables number of the space group, a numeric code instead of the symbol; meaning not stated in the inventory beyond the group description
+  - field: cell_volume
+    seen: both
+    relation: close
+    key:
+      block: struct
+      group: Crystal
+      item: +lattice parameters
+    difference: unit-cell volume; the tree has no separate cell volume item, only the lattice parameters it derives from; unit not stated; meaning not stated in the inventory beyond the group description
+  - field: cell_lengths
+    seen: both
+    relation: close
+    key:
+      block: struct
+      group: Crystal
+      item: +lattice parameters
+    difference: the three cell edge lengths as an array, a subset of the lattice parameters; unit not stated; meaning not stated in the inventory beyond the group description
+  - field: cell_angles
+    seen: both
+    relation: close
+    key:
+      block: struct
+      group: Crystal
+      item: +lattice parameters
+    difference: the three cell angles as an array, a subset of the lattice parameters; unit not stated; meaning not stated in the inventory beyond the group description
+  - field: cell_ratios
+    seen: both
+    relation: close
+    key:
+      block: struct
+      group: Crystal
+      item: +lattice parameters
+    difference: ratios of the cell edge lengths, derived from the lattice parameters; meaning not stated in the inventory beyond the group description
+  - field: unit_cell
+    seen: both
+    relation: close
+    key:
+      block: struct
+      group: Crystal
+      item: +lattice parameters
+    difference: meaning and form not stated in the inventory; by name the unit cell, of which the tree records only the printed lattice parameters
+  - field: structural_order
+    seen: both
+    relation: close
+    key:
+      block: struct
+      group: Keys
+      item: structure kind
+    difference: 'two values only: ''crystalline'' (= +crystal) and ''amorphous_polymer'' (= +amorphous or polymer); the tree pick also has molecule and mixture'
+  - field: smiles_linker
+    seen: documented
+    relation: close
+    key:
+      block: struct
+      group: Framework
+      item: linker
+    difference: SMILES string of the linker only; the tree item is the linker molecule, whose SMILES is that of the linker
+  - field: formula_linker
+    seen: documented
+    relation: close
+    key:
+      block: struct
+      group: Framework
+      item: linker
+    difference: formula of the linker only, one attribute of the linker molecule
+  - field: smiles_linker_PubChem
+    seen: documented
+    relation: close
+    key:
+      block: struct
+      group: Framework
+      item: linker
+    difference: linker SMILES as matched by the PubChem pipeline, one attribute of the linker molecule
+  - field: formula_linker_PubChem
+    seen: documented
+    relation: close
+    key:
+      block: struct
+      group: Framework
+      item: linker
+    difference: linker formula as matched by the PubChem pipeline, one attribute of the linker molecule
+  - field: count_dict_PubChem
+    seen: documented
+    relation: close
+    key:
+      block: struct
+      group: Framework
+      item: +linker count per formula unit · 1 · per linker
+    difference: 'v2 reads a column of the same name, count_dict_PubChem of MOF_data.csv, into MofStructure.count_by_linker, the per-linker count this item holds (PrISMa-2/ontology-wt/src/prisma_v2/process/models/mof_synthesis/__init__.py:1024-1042, 905-907). The v2 table keys each count by linker SMILES ({''C1=C(C=C(C=C1C(=O)O)C(=O)O)C(=O)O'': 1}, mof_synthesis/data/MOF_data.csv:2), while the cloud test fixture keys it by linker formula ({''C8H6O4'': 2}, prisma_api_src/tests/test_prisma_api_v2.py:371) and the user guide calls it an atom-count dict from PubChem (prisma_api_src/User Guide.md:158). That the cloud field holds the v2 table column is inferred from the identical column names (prisma_api_src/DEVELOPMENT_SUMMARY.md:102 lists the same fields as the MOF_data.csv header); no source states it.'
+  - field: smiles_node
+    seen: documented
+    relation: close
+    key:
+      block: struct
+      group: Framework
+      item: node
+    difference: SMILES string of the node only, one attribute of the node building unit
+  - field: formula_node
+    seen: documented
+    relation: close
+    key:
+      block: struct
+      group: Framework
+      item: node
+    difference: formula of the node only, one attribute of the node building unit
+  - field: elements
+    seen: documented
+    relation: close
+    key:
+      block: ppure
+      group: All phases
+      item: +species content · 1 · per species
+    difference: list of all elements of the material with their mass fractions; the tree records one species content Value per species
+  - field: elements[].symbol
+    seen: documented
+    relation: close
+    key:
+      block: pval
+      group: Keys
+      item: +species
+    difference: element symbol identifies the species, where the tree points to the species by material id
+  - field: elements[].atomic_number
+    seen: documented
+    relation: close
+    key:
+      block: ident
+      group: Identifiers
+      item: +atomic number
+    difference: one of several cloud fields folded into this key
+  - field: elements[].mass_fraction
+    seen: documented
+    relation: close
+    key:
+      block: ppure
+      group: All phases
+      item: +species content · 1 · per species
+    unit_note: 1 (mass fraction)
+    unit: '1'
+    difference: meaning not stated by prisma_api; matched on name
+  - field: offset
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: pagination offset (response envelope)
+    key:
+      block: dbrec
+      group: Lists and pagination
+      item: +page position
+  - field: limit
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: pagination limit (response envelope)
+    key:
+      block: dbrec
+      group: Lists and pagination
+      item: +page position

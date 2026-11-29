@@ -1,0 +1,162 @@
+endpoint: /api/v2/cases/
+group: cases_outputs
+views:
+- server_status: live record
+  paths:
+  - /api/v2/cases/
+  - /api/v2/cases/{case_id}/
+  - /api/v2/cases/{case_id}/bundle/
+  read:
+    path: /cases/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: CaseStudy
+    row:
+      id: id
+      scenario_label: name
+  blocks:
+  - pstudy
+  - pspec
+  - pbnd
+  - tpb
+  - ltrn
+  - lca
+  - sheet
+  - lsup
+  organisation_difference: 'one flat CaseStudy row naming source, sink, region, transport scenario and utility by string (live: region ''UK2030-SSP2-PkBudg1150'' is a background-scenario code, not a country); the ontology has no case record: the case is a scenario_label of a Study specification, source and sink are boundary streams, the region a background_scenario pick plus a Location record, transport a leg, utilities background-supply picks'
+  reorganisation_hint: split the region string into a country (ISO 3166-1 alpha-2) and a background scenario, split transport_scenario into mode and length, and give the case a study id instead of the free study string
+  fields:
+  - field: count
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: list envelope total; pagination bookkeeping
+    key:
+      block: dbrec
+      group: Lists and pagination
+      item: +record count
+  - field: results
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: list envelope container of the page of records
+    key:
+      block: dbrec
+      group: Lists and pagination
+      item: +page of records
+  - field: offset
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: pagination offset
+    key:
+      block: dbrec
+      group: Lists and pagination
+      item: +page position
+  - field: limit
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: pagination page size
+    key:
+      block: dbrec
+      group: Lists and pagination
+      item: +page position
+  - field: id
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: cloud row primary key; the ontology record ids are its own, not the cloud PK
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +row identifier
+  - field: name
+    seen: both
+    relation: close
+    key:
+      block: pstudy
+      group: Keys
+      item: scenario label
+    difference: cloud case-study name of a source-sink-region-transport combination (example 'UK Coal CCS 2030'); the ontology labels the scenario / case within one study, with no separate case record; live 'DAC_high-purity-general_UK2030-SSP2-PkBudg1150_heatpump_80' concatenates source kind, sink, region and utility
+  - field: source
+    seen: both
+    relation: close
+    key:
+      block: pbnd
+      group: Plant keys now boundary streams
+      item: 'co2_source → feed stream: material + state'
+    difference: cloud names a CO2 source record (example 'Coal Plant'); the ontology carries the source as the feed boundary stream, its material and state, not as a named record
+  - field: sink
+    seen: both
+    relation: close
+    key:
+      block: pbnd
+      group: Plant keys now boundary streams
+      item: sink → product stream to the storage system
+    difference: cloud names a sink record (example 'North Sea'); the ontology carries the sink as the product stream to the storage system, not as a named record; live 'High Purity General' is a named storage site (tree linf earlier name high-purity-general -> named site)
+  - field: region
+    seen: both
+    relation: close
+    key:
+      block: lsup
+      group: Keys
+      item: +background scenario
+    difference: cloud region record name that bundles country, year, SSP and carbon budget (live 'UK2030-SSP2-PkBudg1150'); the tree names exactly these v2 region codes as earlier names of background_scenario, a pick of status_quo, transition or fully_decarbonized, so the cloud value names a scenario dataset, not a pick or a Location record
+  - field: transport_scenario
+    seen: both
+    relation: close
+    key:
+      block: ltrn
+      group: Keys
+      item: +transport mode
+    difference: cloud transport scenario label bundles mode and distance (example 'Pipeline 200km'); the ontology splits a leg into transport_mode and length; live 'DAC_Workington_northernlights_transport' names a route between two sites, with no mode or distance in the label
+  - field: utilities
+    seen: both
+    relation: close
+    key:
+      block: pbnd
+      group: Keys
+      item: +background supply
+    difference: cloud free-text utility name(s), string or list (example 'Steam'); the ontology picks the kind of background supply of each boundary energy stream from a list (e.g. purchased_steam, steam_extraction); live 'heating_SteamGenerationSystem_heat_pump_80' bundles energy kind, cloud utility class and a heat-pump technology with a number 80 whose unit is not stated
+  - field: study
+    seen: both
+    relation: close
+    key:
+      block: pstudy
+      group: Keys
+      item: +study label
+    difference: one of several cloud fields folded into this key
+  - field: duration
+    seen: both
+    relation: close
+    key:
+      block: pspec
+      group: Keys
+      item: plant lifetime · time
+    difference: cloud meaning and unit not stated (example 25 only); mapped on the example as a plant life in years; the ontology plant_lifetime is the operating life over which costs and production are counted, unit time
+  - field: subsystems
+    seen: documented
+    relation: close
+    key:
+      block: lca
+      group: Keys
+      item: +systems · system ids
+    difference: cloud subsystem names or {name, id} dicts on the case; the ontology lists the systems (flowsheets) of the study by system id, and the role subsystem is a target_type pick
+  - field: case_studies
+    seen: documented
+    relation: close
+    key:
+      block: pstudy
+      group: Keys
+      item: scenario label
+    difference: cloud case-study nodes of a library document, each nesting source, sink, region, utilities, transport and subsystems; the ontology labels the case by scenario_label of the Study specification and keeps the nested parts in separate records linked by id
+  - field: date_created
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: row creation timestamp of the CaseStudy record
+    key:
+      block: dbrec
+      group: Runs and timestamps
+      item: +record timestamp

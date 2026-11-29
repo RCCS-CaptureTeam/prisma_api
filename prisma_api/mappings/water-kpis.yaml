@@ -1,0 +1,193 @@
+endpoint: /api/v2/water-kpis/
+group: science
+views:
+- server_status: live record
+  paths:
+  - /api/v2/water-kpis/
+  read:
+    path: /water-kpis/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: Water_KPIs
+    filters:
+      material: mof
+      species: molecule
+      origin: sim_or_exp
+    row:
+      id: id
+      material: mof
+      species: molecule
+      origin: sim_or_exp
+    spell:
+      origin: {theoretical: sim, experimental: exp}
+  blocks:
+  - dset
+  - qgs
+  - cond
+  - struct
+  organisation_difference: 'flattened: one KPI row per (MOF, molecule, source, sim_or_exp, mof_ref) holds water items (saturation and desorption uptake, Henry, two heats) and CO2 items (binary and ternary uptake, WRC) side by side with units only in the names; the row molecule says H2O although three columns are CO2 quantities; feed conditions are a case label'
+  reorganisation_hint: split the columns into one dataset per item with its own species (H2O or CO2) and second species, state the feed conditions behind 'source' as Condition Values (T, p, mole fractions, relative humidity), and move units into a units column
+  fields:
+  - field: id
+    seen: both
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: id
+    difference: cloud DB row id of one KPI row; one row holds six property items where an ontology dataset names one
+  - field: mof
+    seen: both
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: +material
+    difference: names the material by its MOF name string; the ontology points to a material key (mat id)
+  - field: molecule
+    seen: both
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: species
+    difference: names the species by its molecule name string; the ontology species is a material key
+  - field: source
+    seen: both
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: conditions
+    difference: capture source / case label ('Cement Source' in the live row) that stands for the feed condition set; the ontology states the condition Values themselves, or a feed boundary stream with its material
+  - field: sim_or_exp
+    seen: both
+    relation: exact
+    key:
+      block: dset
+      group: Keys
+      item: origin · How obtained pick (Provenance · How obtained)
+    difference: spelled sim_or_exp with code names sim/exp = theoretical/experimental
+  - field: good_structure
+    seen: both
+    relation: close
+    key:
+      block: struct
+      group: Crystal
+      item: structure quality
+    difference: boolean good/bad flag of the structure used; the ontology item is a text statement of phase purity or crystallinity
+  - field: water_uptake_kg_per_tCO2
+    seen: documented
+    relation: close
+    key:
+      block: cond
+      group: Amounts and ratios
+      item: +mass ratio · kg/kg · per species, reference in the Value basis
+    unit_note: kg/t (per tonne CO2)
+    unit: kg/t
+    difference: mass of water per tonne of CO2 for one capture source (kg/t, factor 1000 to kg/kg), shown only in an illustrative table; the ontology ratio names species and reference in the Value basis
+  - field: MOF
+    seen: both
+    relation: exact
+    key:
+      block: dset
+      group: Keys
+      item: +material
+    difference: integer FK (DB PK) of the MOF, spelled MOF; stripped by the client
+  - field: Molecule
+    seen: both
+    relation: exact
+    key:
+      block: dset
+      group: Keys
+      item: species
+    difference: integer FK (DB PK) of the molecule, spelled Molecule; stripped by the client
+  - field: Uptake_sat_mol_per_kg
+    seen: both
+    relation: exact
+    key:
+      block: qgs
+      group: Sorption equilibrium
+      item: uptake
+    unit: mol/kg
+    difference: unit mol/kg in the name; v2 reads it as uptake_sat_mol_per_kg 'Water saturation uptake [mol/kg]' (tabular_binary_isotherm.py:129,747); the saturation condition sits in the name, not as a Condition; tree synonym uptake_sat_mol_per_kg = uptake
+  - field: Henry_mol_per_kg_Pa
+    seen: both
+    relation: exact
+    key:
+      block: qgs
+      group: Sorption equilibrium
+      item: Henry coefficient
+    unit: mol/(kg·Pa)
+    difference: unit mol/kg/Pa in the name; v2 reads it as henry_mol_per_kg_pa (tabular_binary_isotherm.py:748); tree synonym Henry [mol/kg/Pa]; species is the row molecule (H2O in the live row)
+  - field: Uptake_des_mol_per_kg
+    seen: both
+    relation: exact
+    key:
+      block: qgs
+      group: Sorption equilibrium
+      item: uptake
+    unit: mol/kg
+    difference: unit mol/kg in the name; v2 defines it as 'Water uptake at desorption conditions [mol/kg]' (tabular_binary_isotherm.py:132-133), an uptake at stated conditions, not a desorption-branch point; the desorption conditions are not given on the row
+  - field: Heat_henry_kJ_per_mol
+    seen: both
+    relation: exact
+    key:
+      block: qgs
+      group: Sorption equilibrium
+      item: heat of adsorption
+    unit: kJ/mol
+    difference: unit kJ/mol in the name; v2 defines it as 'Water heat of adsorption at zero loading [kJ/mol]' (tabular_binary_isotherm.py:134-135) = heat kind +limiting; stored negative (live -60.46)
+  - field: Heat_des_kJ_per_mol
+    seen: both
+    relation: close
+    key:
+      block: qgs
+      group: Sorption equilibrium
+      item: heat of adsorption
+    unit: kJ/mol
+    difference: v2 defines it as 'Water heat of desorption at desorption conditions [kJ/mol]' (tabular_binary_isotherm.py:136-137); a heat of desorption at a state whose loading is not given, so the heat kind (isosteric at loading or integral) is not stated; stored negative (live -59.78)
+  - field: WRC
+    seen: both
+    relation: exact
+    key:
+      block: qgs
+      group: Sorption with a second species
+      item: +co-sorption coefficient
+    unit: '1'
+    difference: 'live row: WRC 0.000238276 = Uptake_CO2_ter / Uptake_CO2_bin (0.000741521 / 3.112029809), and v2 coadsorption.py:117-128 defines it as the fraction of the dry (binary) CO2 uptake held under humid (ternary) conditions; species CO2, second species water, although the row molecule field says H2O'
+  - field: mof_ref
+    seen: live
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: id
+    difference: string label of the data variant of the material ('691978'; on water-kpis 'Zeolite_13X_exp_scaled') that with MOF, Molecule, sim_or_exp and T_ref_K keys a row (API_reference_V2_raw.md:423-425); the ontology id is the record id of one dataset, the variant itself is not named
+  - field: Uptake_CO2_bin_mol_per_kg
+    seen: live
+    relation: exact
+    key:
+      block: qgs
+      group: Sorption equilibrium
+      item: uptake
+    unit: mol/kg
+    difference: unit mol/kg in the name; CO2 uptake from the dry binary feed of the capture source (v2 data header 'Uptake_CO2_bin [mol/kg]'); species CO2 while the row molecule is H2O; feed conditions given only by the source label
+  - field: Uptake_CO2_ter_mol_per_kg
+    seen: live
+    relation: exact
+    key:
+      block: qgs
+      group: Sorption equilibrium
+      item: uptake
+    unit: mol/kg
+    difference: unit mol/kg in the name; CO2 uptake from the humid ternary feed (v2 data header 'Uptake_CO2_ter [mol/kg]'), i.e. uptake with second species water; the humidity of the feed is given only by the source label
+  - field: tags
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: list of integer FKs to cloud tag rows (API_reference_V2_raw.md:435-438)
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +record reference

@@ -1,0 +1,448 @@
+endpoint: /api/v2/mofchecker/
+group: catalog
+views:
+- server_status: live record
+  paths:
+  - /api/v2/mofchecker/
+  - /api/v2/mofchecker/{row_id}/
+  read:
+    path: /mofchecker/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: mofchecker
+    filters:
+      material: structure
+    row:
+      id: id
+      material: structure.name
+  blocks:
+  - dset
+  - ident
+  - struct
+  - vsrc
+  - mat
+  organisation_difference: Structure-check result rows with a nested run, a structure reference, check flags and stored blobs; the tree has no structure-check items and records software provenance only as modelling_software in vsrc.
+  reorganisation_hint: Add a structure-validity check group (struct) for the flags and reasons, and map run/meta_provenance onto a Provenance record (vsrc modelling_software, plus software version/commit items that do not yet exist).
+  fields:
+  - field: count
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: 'pagination: total number of matching records'
+    key:
+      block: dbrec
+      group: Lists and pagination
+      item: +record count
+  - field: results
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: 'pagination: page of records'
+    key:
+      block: dbrec
+      group: Lists and pagination
+      item: +page of records
+  - field: id
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: row id
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +row identifier
+  - field: structure
+    seen: both
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: +material
+    difference: nested object {id, name} of the checked structure (live {17151, '05000N2_ddec'}); lookup key of the row
+  - field: md5
+    seen: both
+    relation: close
+    key:
+      block: struct
+      group: Keys
+      item: +file checksum
+    difference: one of several cloud fields folded into this key
+  - field: is_mof
+    seen: both
+    relation: close
+    key:
+      block: ident
+      group: Material class
+      item: MOF
+    difference: boolean result of a computed structure check (live False for a structure without metal atoms), not a material class pick
+  - field: MOFQ
+    seen: both
+    relation: close
+    key:
+      block: ident
+      group: Material class
+      item: MOF
+    difference: boolean MOF classification (live False) with its reason in mofq_reason (example 'fast_non_mof:no_metal_atoms'); a computed classification rather than a material class pick
+  - field: positive_charge_from_linkers
+    seen: both
+    relation: close
+    key:
+      block: struct
+      group: Molecule
+      item: +charge
+    difference: summed positive formal charge carried by the linkers of a framework, not the charge number of one species; formal-charge check column of the mofchecker output; meaning not stated beyond 'formal-charge checks'
+  - field: negative_charge_from_linkers
+    seen: both
+    relation: close
+    key:
+      block: struct
+      group: Molecule
+      item: +charge
+    difference: summed negative formal charge carried by the linkers of a framework, not the charge number of one species; formal-charge check column of the mofchecker output; meaning not stated beyond 'formal-charge checks'
+  - field: linker_formal_charge
+    seen: both
+    relation: close
+    key:
+      block: struct
+      group: Molecule
+      item: +charge
+    difference: formal charge of the linkers of a framework; formal-charge check column of the mofchecker output; meaning not stated beyond 'formal-charge checks'
+  - field: implied_metal_oxidation_sum
+    seen: both
+    relation: exact
+    key:
+      block: struct
+      group: Framework
+      item: +implied metal oxidation state sum · 1
+  - field: implied_metal_oxidation_per_metal
+    seen: both
+    relation: exact
+    key:
+      block: struct
+      group: Framework
+      item: +implied metal oxidation state per metal · 1
+  - field: formal_charge_plausible
+    seen: both
+    relation: exact
+    key:
+      block: struct
+      group: Framework
+      item: +formal charges plausible
+  - field: formal_charge_reason
+    seen: both
+    relation: close
+    key:
+      block: struct
+      group: Keys
+      item: +structure check reason · per check
+    difference: one of several cloud fields folded into this key
+  - field: has_high_charges
+    seen: both
+    relation: exact
+    key:
+      block: struct
+      group: Framework
+      item: +has high charges
+  - field: cif_net_atom_site_charge
+    seen: both
+    relation: close
+    key:
+      block: struct
+      group: Crystal
+      item: +atomic partial charges
+    difference: net (summed) atom-site charge of the CIF, not the per-atom partial charges; formal-charge check column of the mofchecker output; meaning not stated beyond 'formal-charge checks'
+  - field: cif_charge_neutral
+    seen: both
+    relation: exact
+    key:
+      block: struct
+      group: Crystal
+      item: +charge neutrality
+  - field: run
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: nested computation run reference, identified by id
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +record reference
+  - field: run.workflow
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: nested workflow reference, identified by id
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +record reference
+  - field: result
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: nested result reference, identified by id
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +record reference
+  - field: mixture
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: reference to a mixture record by id or mixture_id; its role in a mofchecker row is not stated
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +record reference
+  - field: config
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: reference to a configuration record by id or config_hash
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +record reference
+  - field: meta_provenance
+    seen: both
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: +provenance
+    difference: software-run provenance (repository, version, commit, files) linked to the row, where the tree Provenance record holds source, locator and how recorded of a document
+  - field: meta_provenance.source_repo
+    seen: documented
+    relation: close
+    key:
+      block: vsrc
+      group: Keys
+      item: +modelling software
+    difference: repository name of the calling program (e.g. AutoPrism), as the code that computed the row
+  - field: meta_provenance.source_repo_url
+    seen: documented
+    relation: exact
+    key:
+      block: vsrc
+      group: Keys
+      item: +modelling software repository url
+  - field: meta_provenance.source_repo_semantic_version
+    seen: documented
+    relation: exact
+    key:
+      block: vsrc
+      group: Keys
+      item: +modelling software version
+  - field: meta_provenance.source_repo_tag
+    seen: documented
+    relation: exact
+    key:
+      block: vsrc
+      group: Keys
+      item: +modelling software tag
+  - field: meta_provenance.source_commit_hash
+    seen: documented
+    relation: exact
+    key:
+      block: vsrc
+      group: Keys
+      item: +modelling software commit
+  - field: meta_provenance.files
+    seen: documented
+    relation: exact
+    key:
+      block: vsrc
+      group: Keys
+      item: +run files
+  - field: meta_provenance.files_sha256
+    seen: documented
+    relation: exact
+    key:
+      block: vsrc
+      group: Keys
+      item: +run files sha256
+  - field: created
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: 'PUT response: rows created'
+    key:
+      block: dbrec
+      group: Write and ingest responses
+      item: +write counter
+  - field: updated
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: 'PUT response: rows updated'
+    key:
+      block: dbrec
+      group: Write and ingest responses
+      item: +write counter
+  - field: errors
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: 'PUT response: rejected rows'
+    key:
+      block: dbrec
+      group: Write and ingest responses
+      item: +write error
+  - field: unknown_fields
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: 'PUT response: payload keys not stored'
+    key:
+      block: dbrec
+      group: Write and ingest responses
+      item: +write error
+  - field: new_structures
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: 'PUT response: MOF names created'
+    key:
+      block: dbrec
+      group: Write and ingest responses
+      item: +response report item
+  - field: run.id
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: uuid of the computation run that produced the row
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +record reference
+  - field: run.step
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: workflow step label of the run (live 'mofchecker')
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +record label
+  - field: run.attempt_number
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: retry counter of the run (live null)
+    key:
+      block: dbrec
+      group: Runs and timestamps
+      item: +run attempt number
+  - field: run.status
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: run status (live 'succeeded')
+    key:
+      block: dbrec
+      group: Runs and timestamps
+      item: +run status
+  - field: run.started_at
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: run start timestamp (live null)
+    key:
+      block: dbrec
+      group: Runs and timestamps
+      item: +run time
+  - field: run.ended_at
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: run end timestamp
+    key:
+      block: dbrec
+      group: Runs and timestamps
+      item: +run time
+  - field: run.provenance
+    seen: live
+    relation: close
+    key:
+      block: vsrc
+      group: Keys
+      item: +modelling software
+    difference: 'object {engine, dataset} (live {''mofchecker'', ''results/mofchecker.csv''}): engine names the program that produced the row, dataset the output file it was read from; the tree item holds the software only'
+  - field: run.provenance_bundle_uri
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: storage locator of the run provenance bundle blob (live null)
+    key:
+      block: dbrec
+      group: Stored files and sync sources
+      item: +stored file
+  - field: run.provenance_bundle_sha256
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: sha256 of the run provenance bundle blob, checked on download (live null)
+    key:
+      block: dbrec
+      group: Stored files and sync sources
+      item: +stored file
+  - field: structure.id
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: integer foreign key of the checked structure (live 17151)
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +record reference
+  - field: structure.name
+    seen: live
+    relation: close
+    key:
+      block: mat
+      group: Keys
+      item: name
+    difference: name of the checked structure (live '05000N2_ddec'), a pointer from the check row to the material label, not the label field of a material record
+  - field: mofq_reason
+    seen: live
+    relation: close
+    key:
+      block: struct
+      group: Keys
+      item: +structure check reason · per check
+    difference: one of several cloud fields folded into this key
+  - field: mofchecker_blob
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: stored raw mofchecker output blob (live null)
+    key:
+      block: dbrec
+      group: Stored files and sync sources
+      item: +stored file
+  - field: mofchecker_log
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: stored mofchecker log (live null)
+    key:
+      block: dbrec
+      group: Stored files and sync sources
+      item: +stored file
+  - field: mofchecker_updated_at
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: timestamp of the last mofchecker write to the row
+    key:
+      block: dbrec
+      group: Runs and timestamps
+      item: +record timestamp
+  - field: provenance
+    seen: live
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: +provenance
+    difference: meaning not stated; matched on name (top-level provenance of the check row, live null)

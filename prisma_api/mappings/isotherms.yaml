@@ -1,0 +1,132 @@
+endpoint: /api/v2/isotherms/
+group: science
+views:
+- server_status: live record
+  paths:
+  - /api/v2/isotherms/
+  read:
+    path: /isotherms/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: Carbon_Isotherm
+    filters:
+      material: mof
+      species: molecule
+      origin: sim_or_exp
+    row:
+      id: id
+      material: mof
+      species: molecule
+      origin: sim_or_exp
+    spell:
+      origin: {theoretical: sim, experimental: exp}
+  blocks:
+  - dset
+  - qgs
+  - cond
+  - vhow
+  - struct
+  - pval
+  organisation_difference: 'flattened: one row per (MOF, molecule, sim_or_exp, T_ref_K) carries the whole isotherm as parallel lists (pressure, uptake, heat) plus the Henry coefficient, a data-variant label mof_ref and a per-row quality flag; the ontology splits these into one gas-solid dataset per property item, with temperature as a Condition Value and origin as a How obtained pick'
+  reorganisation_hint: split each row into uptake, heat_of_adsorption and henry_coefficient datasets keyed by material, species and origin; carry T_ref_K as a temperature Condition and Pressure_bar as the pressure column of the uptake table; add heat-kind and amount-basis columns
+  fields:
+  - field: id
+    seen: both
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: id
+    difference: cloud DB row id of one isotherm row; one row holds several property items (uptake, heat, Henry) where an ontology dataset names one
+  - field: mof
+    seen: both
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: +material
+    difference: names the material by its MOF name string; the ontology points to a material key (mat id)
+  - field: molecule
+    seen: both
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: species
+    difference: names the species by its molecule name string; the ontology species is a material key
+  - field: T_ref_K
+    seen: both
+    relation: exact
+    key:
+      block: cond
+      group: State and composition
+      item: temperature · K
+    unit: K
+    difference: spelled T_ref_K; reference temperature of the isotherm held on the row instead of as a Condition Value
+  - field: sim_or_exp
+    seen: both
+    relation: exact
+    key:
+      block: dset
+      group: Keys
+      item: origin · How obtained pick (Provenance · How obtained)
+    difference: spelled sim_or_exp with code names sim/exp, the ontology code names sim = theoretical, exp = experimental
+  - field: good_structure
+    seen: both
+    relation: close
+    key:
+      block: struct
+      group: Crystal
+      item: structure quality
+    difference: boolean good/bad flag of the structure used; the ontology item is a text statement of phase purity or crystallinity with its reference pattern
+  - field: Henry_mol_per_kg_Pa
+    seen: both
+    relation: exact
+    key:
+      block: qgs
+      group: Sorption equilibrium
+      item: Henry coefficient
+    unit: mol/(kg·Pa)
+    difference: unit mol/kg/Pa encoded in the name; listed in the tree old names as Henry [mol/kg/Pa]
+  - field: Uptake_mol_per_kg
+    seen: both
+    relation: exact
+    key:
+      block: qgs
+      group: Sorption equilibrium
+      item: uptake
+    unit: mol/kg
+    difference: unit mol/kg in the name; a list per pressure point (a table of points); amount basis (absolute/excess) not stated
+  - field: Heat_kJ_per_mol
+    seen: both
+    relation: exact
+    key:
+      block: qgs
+      group: Sorption equilibrium
+      item: heat of adsorption
+    unit: kJ/mol
+    difference: unit kJ/mol in the name; a list per pressure point; the live value -20.22 kJ/mol shows heats are stored negative (v2 'kept as stored'); heat kind not stated
+  - field: Pressure_bar
+    seen: both
+    relation: exact
+    key:
+      block: cond
+      group: State and composition
+      item: pressure · Pa
+    unit: bar
+    difference: unit bar vs canonical Pa; list of isotherm pressure points named only by the v2 consumer
+  - field: mof_ref
+    seen: live
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: id
+    difference: string label of the data variant of the material ('691978'; on water-kpis 'Zeolite_13X_exp_scaled') that with MOF, Molecule, sim_or_exp and T_ref_K keys a row (API_reference_V2_raw.md:423-425); the ontology id is the record id of one dataset, the variant itself is not named
+  - field: data_quality_flag
+    seen: live
+    relation: exact
+    key:
+      block: pval
+      group: Keys
+      item: +quality flag

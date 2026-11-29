@@ -1,0 +1,136 @@
+endpoint: /api/v2/equipment-costs/
+group: tea_lca
+views:
+- server_status: live record
+  paths:
+  - /api/v2/equipment-costs/
+  - /api/v2/equipment-costs/{cost_id}/
+  read:
+    path: /equipment-costs/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: EquipmentCost
+    row:
+      id: id
+      price_year: base_year
+  blocks:
+  - tcor
+  - tpb
+  - tesc
+  - tcli
+  organisation_difference: the live row is the coefficient set of a cost correlation (A0-A5) with an inline base region and base year and no formula, size variable, cost level or currency, while the documentation describes a cost row (equipment_id, cost); the ontology splits this into a cost correlation (formula, coeffs, size_variable, cost_level, cost_index_name) that names a Price basis record (price_year, ISO 4217 currency, Location record)
+  reorganisation_hint: add formula, size variable, cost level and currency columns, name each coefficient with its unit, and replace base_region/base_year by a reference to a price basis record; update the documentation to the served fields
+  fields:
+  - field: id
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: cloud row primary key; the ontology record ids are its own, not the cloud PK
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +row identifier
+  - field: equipment_id
+    seen: documented
+    relation: close
+    key:
+      block: tcli
+      group: Keys
+      item: +unit operation
+    difference: meaning not stated by prisma_api (test fixture only); by name a reference to an equipment item; the ontology capital cost line names the unit operation it costs; not in the live record, whose row carries correlation coefficients (A0-A5) and no equipment reference
+  - field: cost
+    seen: documented
+    relation: close
+    key:
+      block: tcli
+      group: Values on the line
+      item: purchased equipment cost (Eq) · currency
+    difference: cloud meaning, cost level and price basis not stated (example 5000.0, no unit); the ontology Eq is purchased equipment cost of one line, a currency Value tied to a price basis; not in the live record; the live row holds correlation coefficients instead of one cost number
+  - field: A0
+    seen: live
+    relation: close
+    key:
+      block: tcor
+      group: Keys
+      item: coefficients
+    difference: one coefficient of an unnamed cost formula (example 207.30287); v2 reads A0, A1 as the coefficients of the POL3 form A0*D1^A1 (prisma_v2/process/models/boiler/__init__.py:288, process/models/pump/__init__.py:186); the ontology holds all named coefficients together in coeffs beside the formula text, size variable and cost level, none of which the cloud row carries
+  - field: A1
+    seen: live
+    relation: close
+    key:
+      block: tcor
+      group: Keys
+      item: coefficients
+    difference: second coefficient of the unnamed formula (example 0.61); in the v2 POL3 form A0*D1^A1 it is the exponent on the size variable, the role scaling_exponent has in the ontology scaling law; the ontology holds it as one named entry of coeffs
+  - field: A2
+    seen: live
+    relation: close
+    key:
+      block: tcor
+      group: Keys
+      item: coefficients
+    difference: higher-order coefficient of the unnamed formula (example null); its role depends on the formula, which the row does not carry (v2 contactor/cost.py:6 uses A2 as a multiplier in D1*A0/A1*A2); the ontology holds it as one named entry of coeffs
+  - field: A3
+    seen: live
+    relation: close
+    key:
+      block: tcor
+      group: Keys
+      item: coefficients
+    difference: higher-order coefficient of the unnamed formula (example null); its role depends on the formula, which the row does not carry (v2 contactor/cost.py:6 uses A2 as a multiplier in D1*A0/A1*A2); the ontology holds it as one named entry of coeffs
+  - field: A4
+    seen: live
+    relation: close
+    key:
+      block: tcor
+      group: Keys
+      item: coefficients
+    difference: higher-order coefficient of the unnamed formula (example null); its role depends on the formula, which the row does not carry (v2 contactor/cost.py:6 uses A2 as a multiplier in D1*A0/A1*A2); the ontology holds it as one named entry of coeffs
+  - field: A5
+    seen: live
+    relation: close
+    key:
+      block: tcor
+      group: Keys
+      item: coefficients
+    difference: higher-order coefficient of the unnamed formula (example null); its role depends on the formula, which the row does not carry (v2 contactor/cost.py:6 uses A2 as a multiplier in D1*A0/A1*A2); the ontology holds it as one named entry of coeffs
+  - field: base_region
+    seen: live
+    relation: close
+    key:
+      block: tpb
+      group: Location record
+      item: +location as reported
+    difference: place of the correlation's cost basis given inline as a code-like label (example 'EU', standard not stated; meaning read from the name beside base_year); the ontology holds the place in the Location record of the Price basis the correlation's price_basis names, an area of several countries as a UN M49 code and the printed name in location_as_reported
+  - field: base_year
+    seen: live
+    relation: close
+    key:
+      block: tpb
+      group: Keys
+      item: price year · calendar year; a period is its low and high
+    difference: year of the correlation's cost basis given inline (example 2019; meaning not stated, matched on name and example); the ontology holds it as price_year of the Price basis record the correlation's price_basis names
+  - field: cepci_ref
+    seen: live
+    relation: close
+    key:
+      block: tesc
+      group: Cost year and currency
+      item: +cost index value from · 1
+    difference: by name the CEPCI value at the correlation's reference year (example null, meaning not stated); the ontology names the index in the correlation's cost_index_name and holds its value at the published price year as cost_index_value_from of a conversion record; v2 records that a vendored asset's CEPCI_ref is ignored (process/models/pump/__init__.py:187)
+  - field: description
+    seen: live
+    relation: close
+    key:
+      block: shr
+      group: Free text and labels
+      item: +description
+    difference: one of several cloud fields folded into this key
+  - field: notes
+    seen: live
+    relation: close
+    key:
+      block: shr
+      group: Free text and labels
+      item: +notes
+    difference: one of several cloud fields folded into this key

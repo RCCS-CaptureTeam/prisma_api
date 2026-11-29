@@ -1,0 +1,146 @@
+endpoint: /api/v2/carbon-zeopp-experimental/
+group: science
+views:
+- server_status: live record
+  paths:
+  - /api/v2/carbon-zeopp-experimental/
+  - /api/v2/carbon-zeopp-experimental/{item_id}/
+  read:
+    path: /carbon-zeopp-experimental/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: Carbon_ZeoPP_Experimental
+    filters:
+      material: mof
+    row:
+      id: id
+      material: mof
+      species: molecule
+      source: DOI
+    fixed:
+      origin: experimental
+  blocks:
+  - dset
+  - psol
+  - ppure
+  - struct
+  - ident
+  - vsrc
+  organisation_difference: split across roots by origin, and mixes particle-basis properties (pellet density, macroporosity), a binder fraction, the framework formula and the source DOIs into the same flat row as crystal properties
+  reorganisation_hint: merge into carbon-zeopp with an origin pick; file Pellet_Density and Macroporosity as density and void_fraction with density basis particle, Binder as a mixture component fraction with role binder, Formula under Identity, and each DOI as its own Source record linked to the values it supports
+  fields:
+  - field: id
+    seen: both
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: id
+    difference: cloud DB row id of one experimental geometry row; one row holds several property items
+  - field: mof
+    seen: both
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: +material
+    difference: names the material by its MOF name string; the ontology points to a material key (mat id)
+  - field: pld
+    seen: documented
+    relation: close
+    key:
+      block: psol
+      group: Pore
+      item: +pore diameter
+    difference: Zeo++ pld (meaning and unit not stated in prisma_api); the ontology pore diameter has no limiting vs largest-cavity distinction
+  - field: Density_g_per_cm3
+    seen: both
+    relation: exact
+    key:
+      block: ppure
+      group: All phases
+      item: density
+    unit: g/cm3
+    difference: 'unit g/cm3 vs canonical kg/m3; density basis not stated for this experimental row: the live values satisfy Pellet_Density = Density x (1 - Macroporosity) (1.483 x 0.708 = 1.050), so it is the density of the pellet material without its macropores, binder (Binder 0.167) included; a unit-cell basis is not shown'
+  - field: POAVF
+    seen: both
+    relation: close
+    key:
+      block: psol
+      group: Pore
+      item: void fraction
+    difference: probe-occupiable accessible volume fraction; the ontology void fraction counts all volume not occupied by solid
+  - field: Cp_J_per_gK
+    seen: both
+    relation: exact
+    key:
+      block: ppure
+      group: All phases
+      item: heat capacity
+    unit: J/(g·K)
+    difference: unit J/g.K (numerically kJ/kg/K)
+  - field: molecule
+    seen: live
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: species
+    difference: names the species by its molecule name string ('CO2'); on a geometry row its role (probe or paired adsorbate) is not stated; the ontology species is a material key
+  - field: mof_ref
+    seen: live
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: id
+    difference: string label of the data variant of the material ('691978', 'Zeolite_13X_exp') that with MOF, Molecule and Round keys a row (API_reference_V2_raw.md:424-425); the ontology id is the record id of one dataset
+  - field: Pellet_Density_g_per_cm3
+    seen: live
+    relation: exact
+    key:
+      block: ppure
+      group: All phases
+      item: density
+    unit: g/cm3
+    difference: unit g/cm3 vs canonical kg/m3; density basis particle (tree synonym 'Pellet Density [g/cm3] = density, density basis particle')
+  - field: Macroporosity
+    seen: live
+    relation: close
+    key:
+      block: psol
+      group: Pore
+      item: void fraction
+    unit: '1'
+    difference: 'fraction of the pellet volume outside the crystals: the live row satisfies Pellet_Density = Density x (1 - Macroporosity) (1.483 x (1 - 0.292) = 1.050), so it counts the macropores only; the ontology void_fraction on a particle basis counts all pores the solid does not occupy, the crystal micropores included, although the tree lists ''Macroporosity [-]'' as void_fraction, density basis particle; v2 names interparticle_void_fraction ''Macroporosity between particles [-]'' (tabular_binary_isotherm.py:272) but sets it to 0.0 from the API (tabular_binary_isotherm.py:953,996,1042) and does not read this field'
+  - field: Binder
+    seen: live
+    relation: close
+    key:
+      block: struct
+      group: Mixture
+      item: +component fractions
+    difference: fraction of binder in the shaped material (0.167); mass or volume basis not stated, and the binder material is not named; the ontology records each component fraction with its component role
+  - field: Formula
+    seen: live
+    relation: exact
+    key:
+      block: ident
+      group: Identifiers
+      item: +formula
+    difference: framework formula of the material as a string ('Na86Al86Si106O384'); the ontology item takes the formula of the whole material, a framework formula included
+  - field: DOI
+    seen: live
+    relation: close
+    key:
+      block: vsrc
+      group: Keys
+      item: +source bibliographic id
+    difference: one string holding two numbered DOIs ('[1]10.1016/j.cej.2016.02.046 [2] 10.1016/j.micromeso.2018.0...') for the whole row; which value comes from which source is not stated; the ontology gives one Source record per value or dataset
+  - field: Round
+    seen: live
+    relation: exact
+    key:
+      block: dset
+      group: Keys
+      item: +round

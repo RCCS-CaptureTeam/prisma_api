@@ -32,7 +32,7 @@ include-package-data = true
 
 [tool.setuptools.package-data]
 # The manifest guide and the Claude Code skills that prisma-dataset and prisma-case install.
-prisma_api = ["dataset_docs/*.md", "case_docs/*.md"]
+prisma_api = ["dataset_docs/*.md", "case_docs/*.md", "mappings/*.yaml", "mappings/*.csv", "mappings/*.json"]
 
 [project.optional-dependencies]
 dev = [

@@ -1,0 +1,148 @@
+endpoint: /api/v2/sources/
+group: tea_lca
+views:
+- server_status: live record
+  paths:
+  - /api/v2/sources/
+  - /api/v2/sources/{source_id}/
+  read:
+    path: /sources/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: Source
+    row:
+      id: id
+  blocks:
+  - pbnd
+  - tpb
+  - vsrc
+  organisation_difference: 'named CO2 source catalogue with coordinates; the ontology has no source catalogue: the source becomes the feed boundary stream (material and state) and the place a Location record'
+  reorganisation_hint: describe the source as the feed boundary stream (material and state) and its site as a Location record; reference the coordinates source by a Source record id
+  fields:
+  - field: id
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: cloud row primary key; the ontology record ids are its own, not the cloud PK
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +row identifier
+  - field: name
+    seen: both
+    relation: close
+    key:
+      block: pbnd
+      group: Plant keys now boundary streams
+      item: 'co2_source → feed stream: material + state'
+    difference: cloud named CO2 source catalogue row (examples 'Coal Plant', 'DAC source'); the ontology carries the CO2 source as the feed stream, its material and state, not as a named record
+  - field: slug
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: cloud lookup slug used as PUT match key; no physical meaning
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +record label
+  - field: lat
+    seen: both
+    relation: exact
+    key:
+      block: tpb
+      group: Location record
+      item: +latitude
+  - field: lon
+    seen: both
+    relation: exact
+    key:
+      block: tpb
+      group: Location record
+      item: +longitude
+  - field: coords_reference
+    seen: both
+    relation: close
+    key:
+      block: vsrc
+      group: Keys
+      item: +source bibliographic id
+    difference: cloud holds an inline reference object {Name, Url, Doi, Description, Year} for the coordinates only; the ontology names a Source record by bibliographic id for any value
+  - field: coords_note
+    seen: both
+    relation: close
+    key:
+      block: shr
+      group: Free text and labels
+      item: +notes
+    difference: one of several cloud fields folded into this key
+  - field: short_name
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: display abbreviation of the source name (example 'CP'); no physical meaning
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +record label
+  - field: notes
+    seen: both
+    relation: close
+    key:
+      block: shr
+      group: Free text and labels
+      item: +notes
+    difference: one of several cloud fields folded into this key
+  - field: created
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: PUT upsert response bookkeeping, not a record attribute; absent from the live list record
+    key:
+      block: dbrec
+      group: Write and ingest responses
+      item: +write counter
+  - field: updated
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: PUT upsert response bookkeeping, not a record attribute; absent from the live list record
+    key:
+      block: dbrec
+      group: Write and ingest responses
+      item: +write counter
+  - field: unchanged
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: PUT upsert response bookkeeping, not a record attribute; absent from the live list record
+    key:
+      block: dbrec
+      group: Write and ingest responses
+      item: +write counter
+  - field: skipped
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: PUT upsert response bookkeeping, not a record attribute; absent from the live list record
+    key:
+      block: dbrec
+      group: Write and ingest responses
+      item: +write counter
+  - field: changes
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: PUT upsert response bookkeeping, not a record attribute; absent from the live list record
+    key:
+      block: dbrec
+      group: Write and ingest responses
+      item: +write counter
+  - field: errors
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: PUT upsert response bookkeeping, not a record attribute; absent from the live list record
+    key:
+      block: dbrec
+      group: Write and ingest responses
+      item: +write error

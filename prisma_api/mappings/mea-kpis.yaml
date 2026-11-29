@@ -1,0 +1,120 @@
+endpoint: /api/v2/mea-kpis/
+group: process
+views:
+- server_status: live record
+  paths:
+  - /api/v2/mea-kpis/
+  - /api/v2/mea-kpis/{kpi_id}/
+  read:
+    path: /mea-kpis/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: MEA_KPI
+    filters:
+      quantity: name
+    row:
+      id: id
+      quantity: Name
+      source: reference_name
+  blocks:
+  - pval
+  - tlev
+  - vsrc
+  organisation_difference: KPI rows with free Name, section Category, Value, Units, range and reference name; ontology has typed result items (tkpi levelised_cost, tlvl levels) whose name follows from the levelisation basis
+  reorganisation_hint: map Name / Category to a levelisation basis plus a typed result item, and store reference_name as a Source record
+  fields:
+  - field: id
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: cloud row primary key
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +row identifier
+  - field: name
+    seen: documented
+    relation: close
+    key:
+      block: pval
+      group: Keys
+      item: +quantity
+    difference: free KPI name ('CAPEX') of a reference-case result vs the quantity of a typed result Value; the live record spells this field Name
+  - field: category
+    seen: documented
+    relation: close
+    key:
+      block: tlev
+      group: Keys
+      item: +boundary configuration
+    difference: result label ('CAC') vs the boundary configuration and stream measure from which the ontology derives the result name; the live record spells this field Category
+  - field: Name
+    seen: live
+    relation: close
+    key:
+      block: pval
+      group: Keys
+      item: +quantity
+    difference: free KPI name of a reference-case result ('CO2_avoided_cost') vs the quantity of a typed result Value; the levelised cost item carries the result
+  - field: Category
+    seen: live
+    relation: close
+    key:
+      block: tlev
+      group: Keys
+      item: +boundary configuration
+    difference: TOML section label of the KPI ('CAC', 'CAPEX', 'OPEX') vs the boundary configuration and stream measure from which the ontology derives the result name
+  - field: Value
+    seen: live
+    relation: exact
+    key:
+      block: pval
+      group: Keys
+      item: value
+    unit_note: value of the Units field in the same row
+    unit_field: Units
+    difference: capitalised spelling Value vs value; Units field beside it
+  - field: Units
+    seen: live
+    relation: exact
+    key:
+      block: pval
+      group: Keys
+      item: unit
+    difference: capitalised plural spelling Units vs unit; '€' is the currency the price basis resolves
+  - field: LowerLimit
+    seen: live
+    relation: exact
+    key:
+      block: pval
+      group: Keys
+      item: low
+    unit_note: value of the Units field in the same row
+    unit_field: Units
+    difference: capitalised spelling LowerLimit vs low; lower end of the stated range around Value (v1 plots the band LowerLimit..UpperLimit, plots.py:477)
+  - field: UpperLimit
+    seen: live
+    relation: exact
+    key:
+      block: pval
+      group: Keys
+      item: high
+    unit_note: value of the Units field in the same row
+    unit_field: Units
+    difference: capitalised spelling UpperLimit vs high; upper end of the stated range around Value (plots.py:477)
+  - field: reference_name
+    seen: live
+    relation: close
+    key:
+      block: vsrc
+      group: Keys
+      item: +source bibliographic id
+    difference: name of the source document ('Deliverable 1.2') stored on each KPI row (built from Reference, nodes.py:57 links it to references); the ontology attaches a Source record through Provenance on the Value
+  - field: Description
+    seen: live
+    relation: close
+    key:
+      block: shr
+      group: Free text and labels
+      item: +description
+    difference: one of several cloud fields folded into this key

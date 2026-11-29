@@ -1,6 +1,6 @@
 ---
 name: prisma-case
-description: Publish a local case study (a process-graph JSON such as PrISMa-Platform-v2's cases/<name>/<name>.json, with optional <name>.study.yaml settings) to the PrISMa platform's case study builder, and keep the local case and the online build in step — status, push a draft, publish the v2 study, pull online edits, or fork when both changed. Use when asked to publish, upload, sync, check, pull or fork a case study on the PrISMa platform / prisma_cloud, or when `prisma-case status` reports a case ahead or behind.
+description: Publish a local case study (a process-graph JSON such as PrISMa-Platform-v2's cases/<name>/<name>.json, with optional <name>.study.yaml settings) to the PrISMa platform's case study builder, and keep the local case and the online build in step — status, push a draft, publish the v2 study, pull online edits, or fork when both changed; and resolve the `$data` / `$request` inputs of a case into plain values with a lock file. Use when asked to publish, upload, sync, check, pull or fork a case study on the PrISMa platform / prisma_cloud, or when `prisma-case status` reports a case ahead or behind.
 argument-hint: '<case.json> [status|push|publish|pull|fork] [--dev | --prod]'
 ---
 
@@ -79,3 +79,24 @@ and report the `edit_url` / `study_url` the command prints.
 
 Pull refuses builds with nodes that have no platform model yet (`placeholders`): the local runner cannot run
 them. Tell the user which nodes; pass `--allow-placeholders` only if they ask.
+
+## 5. Resolve cloud inputs
+
+A config value can name cloud data instead of a number: `{"$data": "<block path>#<item>", <filters>, "unit": ...}`
+(one ontology item), `{"$data": "<block path>", "name": ..., "binding": "<name>", "override": {...}}` (a block,
+one value per model field of the binding), or `{"$request": {"get": ..., "params": ..., "take": ..., "unit": ...}}`.
+
+`resolve` takes no `--prod`: it reads production by default, `--dev` reads the local server.
+
+```
+prisma-case resolve <case.json> --binding <bindings.yaml|json> [--out DIR] [--dev] --json
+prisma-case resolve <case.json> --binding <bindings.yaml|json> [--out DIR] [--dev] --check --json
+```
+
+`resolve` only reads the cloud. It writes `<stem>.resolved.json` (the case with plain values; a run reads this
+file) and `<stem>.lock.json` (per reference: JSON pointer, value, rows with endpoint, record id, table timestamp,
+filters and unit conversion). Never edit either file by hand. `--check` writes nothing and lists the references
+whose value or rows differ from the lock (`path`, `was`, `now`): exit 1 with a list of changes means the cloud
+data changed, so show the changes and ask before resolving again; exit 1 with an HTTP error on stderr and nothing on
+stdout is a failed request (401/403: see above), not a change. Exit 2 means a reference does not resolve (no row, or more than one row
+and the fields they differ in), or the lock is missing: report the message; don't guess a filter.

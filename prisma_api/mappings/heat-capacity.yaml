@@ -1,0 +1,253 @@
+endpoint: /api/v2/heat-capacity/
+group: science
+views:
+- server_status: live record
+  paths:
+  - /api/v2/heat-capacity/
+  - /api/v2/heat-capacity/{row_id}/
+  read:
+    path: /heat-capacity/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: heat_capacity
+    filters:
+      material: structure
+    row:
+      id: id
+      material: structure.name
+  blocks:
+  - dset
+  - ppure
+  - cond
+  - dT
+  - vsrc
+  - prov
+  - pval
+  organisation_difference: one row per (structure, md5, T) holds isochoric heat capacity mean and standard deviation on mass and molar bases, T in K and degC, and the producing run nested; the ontology holds heat_capacity (constant pressure) as a pure-phase dataset with T as a Condition
+  reorganisation_hint: file the Cv values as heat-capacity Values with Value basis mass or molar and the std as uncertainty, state constant volume explicitly (the ontology item is constant pressure), add a units column, and drop temperature_C as derived
+  fields:
+  - field: id
+    seen: both
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: id
+    difference: cloud DB row id of one heat-capacity row
+  - field: structure
+    seen: both
+    relation: exact
+    key:
+      block: dset
+      group: Keys
+      item: +material
+    difference: spelled structure; GET nests {id, name} (live {id 8103, name 'ABEXEM'})
+  - field: md5
+    seen: both
+    relation: close
+    key:
+      block: dT
+      group: Extra keys
+      item: +structure file used
+    difference: MD5 hash that fingerprints the CIF the computation ran on; the ontology holds a pointer to the structure file, not its hash
+  - field: temperature_K
+    seen: both
+    relation: exact
+    key:
+      block: cond
+      group: State and composition
+      item: temperature · K
+    unit: K
+    difference: spelled temperature_K, unit K in the name; live 273.15 K with temperature_C 0.0 beside it; held on the row instead of as a Condition Value
+  - field: Cp
+    seen: documented
+    relation: close
+    key:
+      block: ppure
+      group: All phases
+      item: heat capacity
+    difference: meaning not stated by prisma_api; matched on name; seen only in a test payload; the live record has no Cp field and carries Cv_gravimetric/Cv_molar mean and std instead; unit not stated
+  - field: meta_provenance
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: container of the provenance keys source_repo, source_repo_url, source_repo_semantic_version, source_repo_tag, source_commit_hash, files and files_sha256 that every AutoPrism table upsert shares (prisma_api_src/API_REFERENCE_V2.md:613-621, 625-654); each member key has its item under vsrc Keys (+modelling_software, +modelling_software_repository_url, +modelling_software_version, +modelling_software_tag, +modelling_software_commit, +run_files, +run_files_sha256), where the members of the mofchecker and adsorption-singlepoint rows are placed
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +field container
+  - field: run
+    seen: live
+    relation: exact
+    key:
+      block: prov
+      group: Computation run
+      item: +computation run · Computation run record
+  - field: result
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: nested object holding the id of the AutoPrism result record
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +field container
+  - field: temperature_C
+    seen: live
+    relation: exact
+    key:
+      block: cond
+      group: State and composition
+      item: temperature · K
+    unit: °C
+    difference: the same temperature in degC (unit in the name; live 0.0 beside temperature_K 273.15); derived duplicate of temperature_K
+  - field: Cv_gravimetric_mean
+    seen: live
+    relation: close
+    key:
+      block: ppure
+      group: All phases
+      item: heat capacity
+    difference: heat capacity at constant volume (Cv), per mass, mean over the computed ensemble; the ontology heat_capacity is at constant pressure; unit not stated; pgas +isochoric heat capacity is at constant volume but defined for a gas only
+  - field: Cv_gravimetric_std
+    seen: live
+    relation: close
+    key:
+      block: pval
+      group: Keys
+      item: +uncertainty
+    difference: standard deviation of the per-mass Cv ensemble; the ontology uncertainty is a printed spread without the statistic named; unit not stated
+  - field: Cv_molar_mean
+    seen: live
+    relation: close
+    key:
+      block: ppure
+      group: All phases
+      item: heat capacity
+    difference: heat capacity at constant volume (Cv), per mole, mean over the computed ensemble; the ontology heat_capacity is at constant pressure; unit not stated; pgas +isochoric heat capacity is at constant volume but defined for a gas only
+  - field: Cv_molar_std
+    seen: live
+    relation: close
+    key:
+      block: pval
+      group: Keys
+      item: +uncertainty
+    difference: standard deviation of the per-mole Cv ensemble; the ontology uncertainty is a printed spread without the statistic named; unit not stated
+  - field: provenance
+    seen: live
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: +provenance
+    difference: FK to a cloud provenance row (null in the live row); the ontology pointer goes to a Provenance record
+  - field: run.id
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: id of the AutoPrism computation run
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +record reference
+  - field: run.workflow
+    seen: live
+    relation: close
+    key:
+      block: prov
+      group: Computation run
+      item: +workflow · Workflow id
+    difference: one of several cloud fields folded into this key
+  - field: run.step
+    seen: live
+    relation: close
+    key:
+      block: prov
+      group: Computation run
+      item: +workflow step
+    difference: one of several cloud fields folded into this key
+  - field: run.attempt_number
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: retry count of the run
+    key:
+      block: dbrec
+      group: Runs and timestamps
+      item: +run attempt number
+  - field: run.status
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: run status ('succeeded')
+    key:
+      block: dbrec
+      group: Runs and timestamps
+      item: +run status
+  - field: run.started_at
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: run start time
+    key:
+      block: dbrec
+      group: Runs and timestamps
+      item: +run time
+  - field: run.ended_at
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: run end time
+    key:
+      block: dbrec
+      group: Runs and timestamps
+      item: +run time
+  - field: run.provenance
+    seen: live
+    relation: close
+    key:
+      block: vsrc
+      group: Keys
+      item: +modelling software
+    difference: object naming the engine of the run ('autoprism') with, where given, its version and the output file; Provenance · Source names the code only, with no version or output file
+  - field: run.provenance_bundle_uri
+    seen: live
+    relation: close
+    key:
+      block: prov
+      group: Computation run
+      item: +provenance bundle uri
+    difference: one of several cloud fields folded into this key
+  - field: run.provenance_bundle_sha256
+    seen: live
+    relation: close
+    key:
+      block: prov
+      group: Computation run
+      item: +provenance bundle sha256
+    difference: one of several cloud fields folded into this key
+  - field: result.id
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: id of the AutoPrism result record
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +record reference
+  - field: structure.id
+    seen: live
+    relation: exact
+    key:
+      block: dset
+      group: Keys
+      item: +material
+    difference: integer PK of the MOF the row belongs to, nested under structure
+  - field: structure.name
+    seen: live
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: +material
+    difference: names the material by its name string ('ABEXEM'); the ontology points to a material key (mat id)

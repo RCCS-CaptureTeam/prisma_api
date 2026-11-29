@@ -1,0 +1,110 @@
+endpoint: /api/v2/process-conditions/
+group: process
+views:
+- server_status: live record
+  paths:
+  - /api/v2/process-conditions/
+  - /api/v2/process-conditions/{cond_id}/
+  read:
+    path: /process-conditions/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: ProcessConditions
+    row:
+      id: id
+  blocks:
+  - unit
+  - pval
+  - vsrc
+  organisation_difference: named reusable condition set (name = file stem, conditions_type derived from the stem); in the live list record its parameter rows are not served; ontology attaches conditions inline to a unit or step as Values named from the Conditions list, with sources through Provenance
+  reorganisation_hint: serve the parameter rows with Conditions-list names and units, and hang each set on the unit or step it conditions instead of a free name
+  fields:
+  - field: id
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: cloud row primary key
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +row identifier
+  - field: name
+    seen: both
+    relation: close
+    key:
+      block: shr
+      group: Free text and labels
+      item: +label
+    difference: one of several cloud fields folded into this key
+  - field: type
+    seen: documented
+    relation: close
+    key:
+      block: unit
+      group: Keys
+      item: +type
+    difference: process family tag ('tvsa') combining unit type, mode and driving force; ontology splits these into +type (adsorption), +mode (cyclic) and +driving_force; the live record serves this field as conditions_type (live 'desiccant')
+  - field: properties
+    seen: documented
+    relation: close
+    key:
+      block: unit
+      group: Keys
+      item: +operating conditions
+    difference: list of free-named parameter rows of the source YAML; ontology holds conditions as Values named from the Conditions list on the unit, design parameters separately; not in the live list record (properties are attached by the uploader, build_process.py:112)
+  - field: properties[].name
+    seen: documented
+    relation: close
+    key:
+      block: pval
+      group: Keys
+      item: +quantity
+    difference: free parameter name from the source YAML vs a quantity name from the Conditions list
+  - field: properties[].value
+    seen: documented
+    relation: exact
+    key:
+      block: pval
+      group: Keys
+      item: value
+    unit_note: value of properties[].units in the same row
+  - field: properties[].units
+    seen: documented
+    relation: exact
+    key:
+      block: pval
+      group: Keys
+      item: unit
+    difference: spelling units vs unit
+  - field: properties[].description
+    seen: documented
+    relation: close
+    key:
+      block: shr
+      group: Free text and labels
+      item: +description
+    difference: one of several cloud fields folded into this key
+  - field: properties[].reference_name
+    seen: documented
+    relation: close
+    key:
+      block: vsrc
+      group: Keys
+      item: +source bibliographic id
+    difference: reference name stored on each parameter row; ontology attaches a Source record through Provenance on the Value
+  - field: properties[].reference_doi
+    seen: documented
+    relation: close
+    key:
+      block: vsrc
+      group: Keys
+      item: +source bibliographic id
+    difference: DOI stored on each parameter row; ontology keeps one bibliographic id per Source record, with no separate DOI key
+  - field: conditions_type
+    seen: live
+    relation: close
+    key:
+      block: unit
+      group: Keys
+      item: +type
+    difference: tag derived from the file stem (tvsa, mineral_carbonation, purge, desiccant, null, other) naming which unit or step the condition set serves (live 'desiccant'); the ontology types the unit operation (adsorption, drying, ...) and the step kind (purge)

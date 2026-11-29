@@ -1,0 +1,155 @@
+endpoint: /api/v2/properties/
+group: catalog
+views:
+- server_status: live record
+  paths:
+  - /api/v2/properties/
+  - /api/v2/properties/{property_id}/
+  read:
+    path: /properties/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: Property
+    filters:
+      quantity: name
+    row:
+      id: id
+      quantity: name
+      source: reference_doi
+  blocks:
+  - pval
+  - vsrc
+  organisation_difference: 'Generic key/value rows attached by GenericForeignKey to any database object (live: a sink) and labelled by domain and category, with a units column; the tree attaches each Value inside the record of its block and layer.'
+  reorganisation_hint: Resolve each row onto the owner record of its block (by content_type_model) and name the quantity by a tree item; keep units and reference as the Value unit and the Provenance source_ref.
+  fields:
+  - field: count
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: 'pagination: total number of matching records'
+    key:
+      block: dbrec
+      group: Lists and pagination
+      item: +record count
+  - field: results
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: 'pagination: page of records'
+    key:
+      block: dbrec
+      group: Lists and pagination
+      item: +page of records
+  - field: id
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: property primary key
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +row identifier
+  - field: name
+    seen: both
+    relation: close
+    key:
+      block: pval
+      group: Keys
+      item: +quantity
+    difference: name of a generic property row (example 'purity', description 'Purity CO2 stream', units mol_frac) attached to any database object (example a sink), where the tree names the quantity inside the block of its record
+  - field: domain
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: domain label (e.g. TEA); the tree expresses domain by layer and block placement, not by a field
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +record label
+  - field: category
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: category label (e.g. params_amb); the tree groups items by block and group title, not by a field
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +record label
+  - field: content_type
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: integer Django content-type id of the owner model (live 32); the owner model name is in content_type_model
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +database table name
+  - field: content_type_id
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: GenericForeignKey content type id
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +database table name
+  - field: object_id
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: owner object primary key of the GenericForeignKey
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +record reference
+  - field: content_type_model
+    seen: live
+    relation: close
+    kind: housekeeping
+    difference: owner model name of the GenericForeignKey (live 'sink')
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +database table name
+  - field: description
+    seen: live
+    relation: close
+    key:
+      block: shr
+      group: Free text and labels
+      item: +description
+    difference: one of several cloud fields folded into this key
+  - field: value
+    seen: live
+    relation: close
+    key:
+      block: pval
+      group: Keys
+      item: value
+    unit_note: per row, given by units (live 'mol_frac')
+    unit_field: units
+    difference: value of a generic property row (live float 1.0), unit given per row by units; the row also carries name, domain and owner object, which the tree spreads over the record that holds the Value
+  - field: units
+    seen: live
+    relation: exact
+    key:
+      block: pval
+      group: Keys
+      item: unit
+    difference: same quantity, spelled units (live 'mol_frac', unit of value in the same row)
+  - field: reference_name
+    seen: live
+    relation: close
+    key:
+      block: vsrc
+      group: Keys
+      item: +source bibliographic id
+    difference: name or URL of the reference (live a URL string); the tree source_ref is a bibliographic id
+  - field: reference_doi
+    seen: live
+    relation: close
+    key:
+      block: vsrc
+      group: Keys
+      item: +source bibliographic id
+    difference: DOI only (live null); the tree source_ref is any bibliographic id

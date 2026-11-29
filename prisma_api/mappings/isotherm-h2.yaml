@@ -1,0 +1,125 @@
+endpoint: /api/v2/isotherm-h2/
+group: science
+views:
+- server_status: empty table
+  paths:
+  - /api/v2/isotherm-h2/
+  - /api/v2/isotherm-h2/{row_id}/
+  # no read: deprecated alias of adsorption-isotherm (component H2, same ids)
+  blocks:
+  - dset
+  - qgs
+  - cond
+  - dT
+  - prov
+  organisation_difference: alias root over adsorption-isotherm filtered to component H2; the ontology has no per-species root, the species is a key of the dataset
+  reorganisation_hint: drop the alias root and filter adsorption-isotherm by species
+  fields:
+  - field: id
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: per-pressure-point row id; the isotherm (dataset) id is isotherm_id
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +row identifier
+  - field: structure
+    seen: documented
+    relation: exact
+    key:
+      block: dset
+      group: Keys
+      item: +material
+    difference: spelled structure; accepts the MOF pk or exact name
+  - field: md5
+    seen: documented
+    relation: close
+    key:
+      block: dT
+      group: Extra keys
+      item: +structure file used
+    difference: MD5 hash that fingerprints the CIF the computation ran on; the ontology holds a pointer to the structure file, not its hash
+  - field: isotherm_id
+    seen: documented
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: id
+    difference: string isotherm identifier, one of several lookup-key fields of a per-point row (with structure, md5, config, component, temperature_K, pressure_bar); that it alone names one isotherm (one ontology dataset) is not stated by prisma_api
+  - field: config
+    seen: documented
+    relation: close
+    key:
+      block: dT
+      group: Extra keys
+      item: +computation configuration
+    difference: one of several cloud fields folded into this key
+  - field: config_hash
+    seen: documented
+    relation: close
+    key:
+      block: dT
+      group: Extra keys
+      item: +computation configuration
+    difference: one of several cloud fields folded into this key
+  - field: component
+    seen: documented
+    relation: close
+    key:
+      block: dset
+      group: Keys
+      item: species
+    difference: gas named by string, defaulting to 'H2' on this alias; the ontology species is a material key
+  - field: temperature_K
+    seen: documented
+    relation: exact
+    key:
+      block: cond
+      group: State and composition
+      item: temperature · K
+    unit: K
+    difference: spelled temperature_K, unit K in the name; prisma_api documents it as 'Temperature filter [K]' (prisma_api_v2.py:3024); a lookup key on the per-point row instead of a Condition Value
+  - field: pressure_bar
+    seen: documented
+    relation: close
+    key:
+      block: cond
+      group: State and composition
+      item: pressure · Pa
+    unit: bar
+    difference: meaning not stated by prisma_api; matched on name; a lookup key on the row; unit bar (GET filter docstring) vs canonical Pa; one pressure point per row
+  - field: uptake
+    seen: documented
+    relation: close
+    key:
+      block: qgs
+      group: Sorption equilibrium
+      item: uptake
+    difference: meaning not stated by prisma_api; matched on name; one isotherm point per row instead of a table of points; seen only in a test payload; unit and amount basis (absolute, excess) not stated
+  - field: run
+    seen: documented
+    relation: exact
+    key:
+      block: prov
+      group: Computation run
+      item: +computation run · Computation run record
+  - field: result
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: nested pointer to the AutoPrism result record (id)
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +record reference
+  - field: meta_provenance
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: container of the provenance keys source_repo, source_repo_url, source_repo_semantic_version, source_repo_tag, source_commit_hash, files and files_sha256 that every AutoPrism table upsert shares (prisma_api_src/API_REFERENCE_V2.md:613-621, 625-654); each member key has its item under vsrc Keys (+modelling_software, +modelling_software_repository_url, +modelling_software_version, +modelling_software_tag, +modelling_software_commit, +run_files, +run_files_sha256), where the members of the mofchecker and adsorption-singlepoint rows are placed
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +field container

@@ -1,0 +1,1233 @@
+endpoint: /api/v2/output-kpis/
+group: cases_outputs
+views:
+- server_status: live record
+  paths:
+  - /api/v2/output-kpis/
+  - /api/v2/output-kpis/{kpi_id}/
+  read:
+    path: /output-kpis/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: OutputKpi
+    filters:
+      material: mof
+    row:
+      id: id
+      material: mof_name
+  blocks:
+  - tkpi
+  - tlvl
+  - sflow
+  - cond
+  - mat
+  - struct
+  - ttea
+  - pstudy
+  - pstab
+  - ppure
+  - step
+  - qgs
+  - lcmp
+  - sener
+  - topx
+  - tcli
+  - lef
+  organisation_difference: one flat row per (scenario, material) of about 90 v1 KPI columns mixing TVSA cycle results, TEA costs and per-equipment breakdowns as nested dicts, and 25 EF 3.1 impact results, all without units, price basis or levelisation basis; the ontology splits them across Conditions, Stream, Energy stream, Capital cost levels, Cost results and LCA computed results, each tied to a system, a Price basis and a levelisation basis
+  reorganisation_hint: add a units column (or unit-suffixed names) per KPI with the v1 labels corrected, a price-basis and levelisation-basis id per cost column, and split the *_bd dicts into rows per equipment item and stream
+  fields:
+  - field: count
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: list envelope total; pagination bookkeeping
+    key:
+      block: dbrec
+      group: Lists and pagination
+      item: +record count
+  - field: results
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: list envelope container of the page of records
+    key:
+      block: dbrec
+      group: Lists and pagination
+      item: +page of records
+  - field: id
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: cloud row primary key; the ontology record ids are its own, not the cloud PK
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +row identifier
+  - field: scenario_id
+    seen: both
+    relation: close
+    kind: housekeeping
+    difference: cloud integer foreign key of the scenario; a foreign-key integer is bookkeeping; the ontology names the referenced record by its own key or label (pstudy scenario_label, kept in also_close)
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +record reference
+  - field: mof_name
+    seen: both
+    relation: exact
+    key:
+      block: mat
+      group: Keys
+      item: name
+    difference: MOF name only (example ABEXEM, a CSD refcode spelling); the ontology label of any material record; live example 'RSM1089', a non-CSD material name
+  - field: purity
+    seen: both
+    relation: close
+    key:
+      block: sflow
+      group: 'Composition per species: pick one'
+      item: mole fraction · mol/mol · Conditions name (Conditions · State and composition)
+    unit: '%'
+    difference: cloud scalar purity, meaning, unit, species and stream not stated (example 0.96); the ontology holds the mole fraction of one named species of one stream; the v1 producer defines it as the TVSA cyclic CO2 purity in % (tvsa.py:33-34, 134-139)
+  - field: recovery
+    seen: both
+    relation: close
+    key:
+      block: cond
+      group: Amounts and ratios
+      item: +recovery fraction · 1 · per species
+    unit: '%'
+    difference: cloud scalar recovery, meaning, unit and species not stated (example 0.88); the ontology recovery fraction is per named species, feed to product; the v1 producer defines it as the TVSA cyclic CO2 recovery in % (tvsa.py:33-34, 134-139)
+  - field: CAPEX_M_USD
+    seen: documented
+    relation: close
+    key:
+      block: tlvl
+      group: Reported total of unstated level
+      item: +total capex · currency
+    difference: meaning not stated by prisma_api; matched on name; unit million USD read from the column name only, vs currency of a named Price basis; the cloud does not name the cost level, which is what total_capex records (its includes keys absent in the cloud); absent from the live record, which carries capex with no unit in the name (v1 unit EUR)
+  - field: LCOC_USD_per_tCO2
+    seen: documented
+    relation: close
+    key:
+      block: tkpi
+      group: Levelised per unit of levelisation basis
+      item: +levelised cost · currency per unit of the quantity kind of the levelisation basis
+    unit: USD/t
+    difference: cloud levelised cost in USD per tonne CO2 by the column name, meaning not stated; captured vs removed vs avoided basis and first-year vs levelised not named; the ontology names a levelisation basis and a Price basis; absent from the live record, which carries lcoc with no unit in the name (v1 unit EUR)
+  - field: good_structure
+    seen: both
+    relation: close
+    key:
+      block: struct
+      group: Crystal
+      item: structure quality
+    difference: cloud boolean good/bad structure flag; the ontology holds a phase purity or crystallinity statement with its reference pattern (text), no pass/fail flag
+  - field: scenario
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: cloud integer foreign key of the scenario (PUT write key); a foreign-key integer is bookkeeping; the ontology names the referenced record by its own key or label (pstudy scenario_label, kept in also_close)
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +record reference
+  - field: MOF
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: cloud integer foreign key of the MOF row (PUT write key); a foreign-key integer is bookkeeping; the ontology names the referenced record by its own key or label (mat id, kept in also_close)
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +record reference
+  - field: created
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: 'PUT response: rows created'
+    key:
+      block: dbrec
+      group: Write and ingest responses
+      item: +write counter
+  - field: updated
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: 'PUT response: rows updated'
+    key:
+      block: dbrec
+      group: Write and ingest responses
+      item: +write counter
+  - field: errors
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: 'PUT 207 response: per-record errors'
+    key:
+      block: dbrec
+      group: Write and ingest responses
+      item: +write error
+  - field: working_capacity
+    seen: live
+    relation: close
+    key:
+      block: pstab
+      group: Retained property
+      item: +cyclic capacity · per species
+    unit: mol/kg
+    difference: v1 TVSA cycle working capacity in mol/kg (tvsa.py:35, 141-142), species not named in the record; the ontology cyclic capacity (earlier name working_capacity) is the same uptake-minus-release difference but sits as a retained property of a stability test
+  - field: productivity
+    seen: live
+    relation: close
+    key:
+      block: cond
+      group: Reaction outcomes
+      item: +space time yield · kg/(m3·s) · per species
+    unit: mol/(kg·h)
+    difference: 'v1 TVSA productivity, CO2 recovered per mass of adsorbent per hour (tvsa.py:987 ''n_1_recovered / (m_ads * t_tot) * 3600.0  # [molCO2/(kg.ads h)]''); the ontology space_time_yield is mass of a named product formed per time per unit volume of the reactor or unit: per volume, not per adsorbent mass; product formed, not species recovered; kg/(m3·s)'
+  - field: spec_heat
+    seen: live
+    relation: close
+    key:
+      block: cond
+      group: Performance indicators
+      item: +specific energy · J/kg · product stream in the Value basis
+    unit_note: MJ/molCO2
+    unit: MJ/mol
+    difference: v1 TVSA specific heating energy per mol CO2 (tvsa.py:147-148); the ontology specific energy is energy per unit mass of the product named in the Value basis, with no energy-kind split; per mol vs per kg
+  - field: spec_cool
+    seen: live
+    relation: close
+    key:
+      block: cond
+      group: Performance indicators
+      item: +specific energy · J/kg · product stream in the Value basis
+    unit_note: MJ/molCO2
+    unit: MJ/mol
+    difference: v1 TVSA specific cooling energy per mol CO2 (tvsa.py:150-151); the ontology specific energy is energy per unit mass of the product named in the Value basis, with no energy-kind split; per mol vs per kg
+  - field: el_energy
+    seen: live
+    relation: close
+    key:
+      block: cond
+      group: Performance indicators
+      item: +specific energy · J/kg · product stream in the Value basis
+    unit_note: MJ/molCO2
+    unit: MJ/mol
+    difference: v1 TVSA specific electrical energy per mol CO2 (tvsa.py:153-154); the ontology specific energy is energy per unit mass of the product named in the Value basis, with no energy-kind split; per mol vs per kg
+  - field: product_out
+    seen: live
+    relation: close
+    key:
+      block: sflow
+      group: 'Total flow: pick one'
+      item: +molar flow rate · mol/s · Conditions name (Conditions · Flow and mixing)
+    unit: mol
+    difference: v1 list of amounts per species in the product stream of one cycle, mol (tvsa.py:40, 156-157); the ontology holds a molar flow rate of the stream, not an amount per cycle
+  - field: n_out_vac
+    seen: live
+    relation: close
+    key:
+      block: sflow
+      group: 'Total flow: pick one'
+      item: +molar flow rate · mol/s · Conditions name (Conditions · Flow and mixing)
+    unit: mol
+    difference: v1 nested list of the amount of gas leaving the column at each vacuum sub-step, mol (tvsa.py:45, 159-160); the ontology holds a molar flow rate per stream, with no per-sub-step amounts
+  - field: time_steps
+    seen: live
+    relation: close
+    key:
+      block: cond
+      group: Time
+      item: cycle time · s
+    unit: s
+    difference: v1 list of total and adsorption time steps, s (tvsa.py:43, 162-163); the ontology holds the cycle time, and each step's duration as Conditions duration
+  - field: rho_b
+    seen: live
+    relation: exact
+    key:
+      block: ppure
+      group: All phases
+      item: density
+    unit: kg/m3
+    difference: bulk bed density, v1 rho_b = (1 - eps_b) x particle density in kg/m3 (tvsa.py:44, 450); the ontology density with density basis bulk (synonym bulk_density = density, density basis bulk); the basis is a separate key there, the 'b' suffix here
+  - field: vac_decay
+    seen: live
+    relation: close
+    key:
+      block: step
+      group: Keys
+      item: conditions
+    unit_note: kPa, K, -
+    difference: v1 list of pressure, temperature and mole fraction of species 1 at each vacuum sub-step, units [kPa, K, -] (tvsa.py:41-42, 168-169); the ontology holds condition Values per step, not a sub-step trace
+  - field: selectivity
+    seen: live
+    relation: close
+    key:
+      block: qgs
+      group: Sorption equilibrium
+      item: +selectivity
+    unit: '1'
+    difference: v1 equilibrium selectivity (n_ads_1/p1)/(n_ads_2/p2) (tvsa.py:554), CO2/N2 dry by the v1 plot label (plots.py:784); species pair, kind and conditions are not in the record, which the ontology selectivity names
+  - field: alpha
+    seen: live
+    relation: exact
+    key:
+      block: cond
+      group: Amounts and ratios
+      item: +adsorbed zone fraction · 1 · per species
+    unit: '1'
+  - field: spec_heat_bd
+    seen: live
+    relation: close
+    key:
+      block: cond
+      group: Performance indicators
+      item: +specific energy · J/kg · product stream in the Value basis
+    unit_note: MJ/molCO2
+    unit: MJ/mol
+    difference: v1 breakdown of the TVSA specific heat by step and contribution, MJ/molCO2 (tvsa.py:177-178); the ontology specific energy is one total per product stream
+  - field: spec_heat_bd.ads_heat_VAC
+    seen: live
+    relation: close
+    key:
+      block: cond
+      group: Performance indicators
+      item: +specific energy · J/kg · product stream in the Value basis
+    unit_note: MJ/molCO2
+    unit: MJ/mol
+    difference: one term of the v1 specific-heat breakdown, heat of adsorption of step tag VAC (tag meaning read from the name, not documented); the ontology holds one specific energy total, with no split by step or contribution
+  - field: spec_heat_bd.ads_heat_IHS
+    seen: live
+    relation: close
+    key:
+      block: cond
+      group: Performance indicators
+      item: +specific energy · J/kg · product stream in the Value basis
+    unit_note: MJ/molCO2
+    unit: MJ/mol
+    difference: one term of the v1 specific-heat breakdown, heat of adsorption of step tag IHS (tag meaning read from the name, not documented); the ontology holds one specific energy total, with no split by step or contribution
+  - field: spec_heat_bd.ads_heat_HS
+    seen: live
+    relation: close
+    key:
+      block: cond
+      group: Performance indicators
+      item: +specific energy · J/kg · product stream in the Value basis
+    unit_note: MJ/molCO2
+    unit: MJ/mol
+    difference: one term of the v1 specific-heat breakdown, heat of adsorption of step tag HS (tag meaning read from the name, not documented); the ontology holds one specific energy total, with no split by step or contribution
+  - field: spec_heat_bd.ads_heat_H2O
+    seen: live
+    relation: close
+    key:
+      block: cond
+      group: Performance indicators
+      item: +specific energy · J/kg · product stream in the Value basis
+    unit_note: MJ/molCO2
+    unit: MJ/mol
+    difference: one term of the v1 specific-heat breakdown, heat of adsorption of step tag H2O (tag meaning read from the name, not documented); the ontology holds one specific energy total, with no split by step or contribution
+  - field: spec_heat_bd.sens_heat_VAC
+    seen: live
+    relation: close
+    key:
+      block: cond
+      group: Performance indicators
+      item: +specific energy · J/kg · product stream in the Value basis
+    unit_note: MJ/molCO2
+    unit: MJ/mol
+    difference: one term of the v1 specific-heat breakdown, sensible heat of step tag VAC (tag meaning read from the name, not documented); the ontology holds one specific energy total, with no split by step or contribution
+  - field: spec_heat_bd.sens_heat_IHS
+    seen: live
+    relation: close
+    key:
+      block: cond
+      group: Performance indicators
+      item: +specific energy · J/kg · product stream in the Value basis
+    unit_note: MJ/molCO2
+    unit: MJ/mol
+    difference: one term of the v1 specific-heat breakdown, sensible heat of step tag IHS (tag meaning read from the name, not documented); the ontology holds one specific energy total, with no split by step or contribution
+  - field: spec_heat_bd.sens_heat_HS
+    seen: live
+    relation: close
+    key:
+      block: cond
+      group: Performance indicators
+      item: +specific energy · J/kg · product stream in the Value basis
+    unit_note: MJ/molCO2
+    unit: MJ/mol
+    difference: one term of the v1 specific-heat breakdown, sensible heat of step tag HS (tag meaning read from the name, not documented); the ontology holds one specific energy total, with no split by step or contribution
+  - field: capex
+    seen: live
+    relation: close
+    key:
+      block: tlvl
+      group: Cost levels, from equipment up
+      item: total overnight cost (TOC) · currency
+    unit_note: M EUR
+    difference: v1 CAPEX = get_TCR / 1e6 in M EUR (pytea2.py:1827, 1854-1855, 1977-1983); the tree records that the v1 'TCR' holds no interest or escalation during construction and reaches the TOC level, on a narrower contingency base; the documentation field CAPEX_M_USD names USD, the v1 code EUR
+  - field: opex_c
+    seen: live
+    relation: close
+    key:
+      block: tkpi
+      group: Computed lifetime present values
+      item: +present value of costs · currency
+    unit_note: M EUR (NPV)
+    difference: v1 net present value of all operating expenditure over the plant life, capture boundary, M EUR (pytea2.py:1828, 2192-2241); the ontology present value of costs also holds the total capital requirement; its operating parts are fixed_opex_npv and variable_opex_npv
+  - field: opex_ct
+    seen: live
+    relation: close
+    key:
+      block: tkpi
+      group: Computed lifetime present values
+      item: +present value of costs · currency
+    unit_note: M EUR (NPV)
+    difference: v1 net present value of all operating expenditure over the plant life, capture and transport boundary, M EUR (pytea2.py:1829, 2192-2241); the ontology present value of costs also holds the total capital requirement; its operating parts are fixed_opex_npv and variable_opex_npv
+  - field: opex_cts
+    seen: live
+    relation: close
+    key:
+      block: tkpi
+      group: Computed lifetime present values
+      item: +present value of costs · currency
+    unit_note: M EUR (NPV)
+    difference: v1 net present value of all operating expenditure over the plant life, capture, transport and sink boundary, M EUR (pytea2.py:1830, 2192-2241); the ontology present value of costs also holds the total capital requirement; its operating parts are fixed_opex_npv and variable_opex_npv
+  - field: cac
+    seen: live
+    relation: close
+    key:
+      block: tkpi
+      group: Levelised per unit of levelisation basis
+      item: +levelised cost · currency per unit of the quantity kind of the levelisation basis
+    unit_note: EUR/tCO2
+    unit: EUR/t
+    difference: v1 CAC = NPV of costs / discounted CO2 avoided (captured minus utility emissions), EUR/tCO2 (pytea2.py:1838, 2858-2900, 2581-2610); tree tkpi Earlier names 'CAC, CCC_c (v1) -> levelised_cost (quantity kind mass)'; the ontology also names a levelisation basis (difference_against_reference) and a Price basis, absent from the record
+  - field: ccc_c
+    seen: live
+    relation: close
+    key:
+      block: tkpi
+      group: Levelised per unit of levelisation basis
+      item: +levelised cost · currency per unit of the quantity kind of the levelisation basis
+    unit_note: EUR/tCO2
+    unit: EUR/t
+    difference: v1 cost of CO2 captured = 1000 x NPV of costs / discounted CO2 conditioned (capture boundary), EUR/tCO2 (pytea2.py:1840, 2764-2856); the ontology names the basis stream in a levelisation basis and a Price basis, absent from the record
+  - field: ccc_ct
+    seen: live
+    relation: close
+    key:
+      block: tkpi
+      group: Levelised per unit of levelisation basis
+      item: +levelised cost · currency per unit of the quantity kind of the levelisation basis
+    unit_note: EUR/tCO2
+    unit: EUR/t
+    difference: v1 cost of CO2 captured = 1000 x NPV of costs / discounted CO2 transported (capture and transport boundary), EUR/tCO2 (pytea2.py:1841, 2764-2856); the ontology names the basis stream in a levelisation basis and a Price basis, absent from the record
+  - field: ccc_cts
+    seen: live
+    relation: close
+    key:
+      block: tkpi
+      group: Levelised per unit of levelisation basis
+      item: +levelised cost · currency per unit of the quantity kind of the levelisation basis
+    unit_note: EUR/tCO2
+    unit: EUR/t
+    difference: v1 cost of CO2 captured = 1000 x NPV of costs / discounted CO2 to sink (capture, transport and sink boundary), EUR/tCO2 (pytea2.py:1842, 2764-2856); the ontology names the basis stream in a levelisation basis and a Price basis, absent from the record
+  - field: lcoc
+    seen: live
+    relation: close
+    key:
+      block: tkpi
+      group: Levelised per unit of levelisation basis
+      item: +levelised cost · currency per unit of the quantity kind of the levelisation basis
+    unit_note: EUR/tCO2
+    unit: EUR/t
+    difference: v1 LCOC, levelised cost per tonne CO2 conditioned, second return of get_CCC (pytea2.py:1843, 2806); levelisation basis and Price basis absent from the record
+  - field: lcoe
+    seen: live
+    relation: close
+    key:
+      block: tkpi
+      group: Levelised per unit of levelisation basis
+      item: +levelised cost · currency per unit of the quantity kind of the levelisation basis
+    unit: EUR/MWh
+    difference: v1 LCOE, levelised cost of electricity of a power plant with capture, EUR/MWh (pytea2.py:1839, 1881-1882); tree tkpi Earlier names 'LCOE -> levelised_cost by the quantity kind of the levelisation basis'; live null
+  - field: spec_heat_tot
+    seen: live
+    relation: close
+    key:
+      block: cond
+      group: Performance indicators
+      item: +specific energy · J/kg · product stream in the Value basis
+    unit_note: MJ/kgCO2
+    unit: MJ/kg
+    difference: v1 total specific heat demand per kg CO2 (pytea2.py:1884-1886); the ontology specific energy has no energy-kind split and names the product stream in its Value basis; MJ/kg vs J/kg
+  - field: spec_cool_tot
+    seen: live
+    relation: close
+    key:
+      block: cond
+      group: Performance indicators
+      item: +specific energy · J/kg · product stream in the Value basis
+    unit_note: MJ/kgCO2
+    unit: MJ/kg
+    difference: v1 total specific cooling demand per kg CO2 (pytea2.py:1888-1890); the ontology specific energy has no energy-kind split and names the product stream in its Value basis; MJ/kg vs J/kg
+  - field: spec_power_tot
+    seen: live
+    relation: close
+    key:
+      block: cond
+      group: Performance indicators
+      item: +specific energy · J/kg · product stream in the Value basis
+    unit_note: MJ/kgCO2
+    unit: MJ/kg
+    difference: v1 total specific electric power demand per kg CO2 (pytea2.py:1892-1894); the ontology specific energy has no energy-kind split and names the product stream in its Value basis; MJ/kg vs J/kg
+  - field: recovery_cond
+    seen: live
+    relation: close
+    key:
+      block: cond
+      group: Amounts and ratios
+      item: +recovery fraction · 1 · per species
+    unit: '%'
+    difference: v1 CO2 recovery across the conditioning stage in % (pytea2.py:1899-1906); the ontology recovery fraction is a fraction per named species and unit; % vs 1
+  - field: recovery_transp
+    seen: live
+    relation: close
+    key:
+      block: cond
+      group: Amounts and ratios
+      item: +recovery fraction · 1 · per species
+    unit: '%'
+    difference: v1 CO2 recovery across the transport stage in % (pytea2.py:1899-1906); the ontology recovery fraction is a fraction per named species and unit; % vs 1
+  - field: recovery_sink
+    seen: live
+    relation: close
+    key:
+      block: cond
+      group: Amounts and ratios
+      item: +recovery fraction · 1 · per species
+    unit: '%'
+    difference: v1 CO2 recovery across the sink stage in % (pytea2.py:1899-1906); the ontology recovery fraction is a fraction per named species and unit; % vs 1
+  - field: purity_cond
+    seen: live
+    relation: close
+    key:
+      block: sflow
+      group: 'Composition per species: pick one'
+      item: mole fraction · mol/mol · Conditions name (Conditions · State and composition)
+    unit: '%'
+    difference: v1 product purity after conditioning in % (pytea2.py:1911-1912, plots.py:787 'Purity after post treatment'); species, basis and stream not in the record; % vs mol/mol
+  - field: productivity_tea
+    seen: live
+    relation: close
+    key:
+      block: cond
+      group: Reaction outcomes
+      item: +space time yield · kg/(m3·s) · per species
+    unit: mol/(kg·h)
+    difference: 'v1 TVSA productivity, CO2 recovered per mass of adsorbent per hour (tvsa.py:987 ''n_1_recovered / (m_ads * t_tot) * 3600.0  # [molCO2/(kg.ads h)]''); TEA copy of the TVSA value (same live value); the ontology space_time_yield is mass of a named product formed per time per unit volume of the reactor or unit: per volume, not per adsorbent mass; product formed, not species recovered; kg/(m3·s)'
+  - field: co2_avoided
+    seen: live
+    relation: close
+    key:
+      block: lcmp
+      group: Keys computed by model
+      item: eta avoided · 1
+    unit: kg/h
+    difference: v1 CO2 avoided = CO2 captured minus utility emissions, kg/h, negative in the live row (pytea2.py:2581-2610, 1917-1918); the ontology holds the avoided share as a ratio eta_avoided, not a mass rate
+  - field: co2_captured
+    seen: live
+    relation: close
+    key:
+      block: sflow
+      group: 'Total flow: pick one'
+      item: +mass flow rate · kg/s · Conditions name (Conditions · Flow and mixing)
+    unit: kg/h
+    difference: v1 CO2 mass flow captured, kg/h (pytea2.py:1920-1921); the ontology holds the mass flow of the product stream at each boundary (tree linv note), as a total stream flow in kg/s with the species in its composition
+  - field: co2_conditioned
+    seen: live
+    relation: close
+    key:
+      block: sflow
+      group: 'Total flow: pick one'
+      item: +mass flow rate · kg/s · Conditions name (Conditions · Flow and mixing)
+    unit: kg/h
+    difference: v1 CO2 mass flow leaving conditioning, kg/h (pytea2.py:1923-1924); the ontology holds the mass flow of the product stream at each boundary (tree linv note), as a total stream flow in kg/s with the species in its composition
+  - field: co2_transported
+    seen: live
+    relation: close
+    key:
+      block: sflow
+      group: 'Total flow: pick one'
+      item: +mass flow rate · kg/s · Conditions name (Conditions · Flow and mixing)
+    unit: kg/h
+    difference: v1 CO2 mass flow transported, kg/h (pytea2.py:1926-1927); the ontology holds the mass flow of the product stream at each boundary (tree linv note), as a total stream flow in kg/s with the species in its composition
+  - field: co2_to_sink
+    seen: live
+    relation: close
+    key:
+      block: sflow
+      group: 'Total flow: pick one'
+      item: +mass flow rate · kg/s · Conditions name (Conditions · Flow and mixing)
+    unit: kg/h
+    difference: v1 CO2 mass flow delivered to the sink, kg/h (pytea2.py:1929-1930); the ontology holds the mass flow of the product stream at each boundary (tree linv note), as a total stream flow in kg/s with the species in its composition
+  - field: spec_co2_emission
+    seen: live
+    relation: close
+    key:
+      block: cond
+      group: Performance indicators
+      item: +specific emission · kg/kg · per species, with an emission origin pick
+    unit_note: kgCO2/Unit-product
+    difference: v1 direct utility CO2 emission per unit of product, the product being CO2 captured for DAC or power for a power plant (pytea2.py:2658-2705); the ontology names species, origin and product stream
+  - field: specca
+    seen: live
+    relation: close
+    key:
+      block: cond
+      group: Performance indicators
+      item: +specific energy · J/kg · product stream in the Value basis
+    unit_note: MJ/kgCO2
+    unit: MJ/kg
+    difference: 'v1 SPECCA, primary energy demand of the utilities (minus that of a reference where one is set) per CO2 avoided (pytea2.py:2706-2763); the ontology specific_energy is energy used per unit mass of the product stream named in the Value basis: primary energy instead of energy used, CO2 avoided instead of a product stream; unit MJ/kgCO2 vs J/kg'
+  - field: power_bd
+    seen: live
+    relation: close
+    key:
+      block: sener
+      group: Keys
+      item: +energy rate
+    unit_note: MWe
+    unit: MW
+    difference: v1 electric power per equipment item, MWe (pytea2.py:1940-1941); the ontology holds the energy rate of each energy stream of a unit
+  - field: power_bd.capture_unit
+    seen: live
+    relation: close
+    key:
+      block: sener
+      group: Keys
+      item: +energy rate
+    unit_note: MWe
+    unit: MW
+    difference: v1 electric power of equipment item capture_unit, MWe; the ontology holds the energy rate of the electricity stream of the unit
+  - field: power_bd.VacuumPump
+    seen: live
+    relation: close
+    key:
+      block: sener
+      group: Keys
+      item: +energy rate
+    unit_note: MWe
+    unit: MW
+    difference: v1 electric power of equipment item VacuumPump, MWe; the ontology holds the energy rate of the electricity stream of the unit
+  - field: power_bd.FanVaneAxial
+    seen: live
+    relation: close
+    key:
+      block: sener
+      group: Keys
+      item: +energy rate
+    unit_note: MWe
+    unit: MW
+    difference: v1 electric power of equipment item FanVaneAxial, MWe; the ontology holds the energy rate of the electricity stream of the unit
+  - field: power_bd.CentrifugalCompressor
+    seen: live
+    relation: close
+    key:
+      block: sener
+      group: Keys
+      item: +energy rate
+    unit_note: MWe
+    unit: MW
+    difference: v1 electric power of equipment item CentrifugalCompressor, MWe; the ontology holds the energy rate of the electricity stream of the unit
+  - field: power_bd.LiquefactionTrain
+    seen: live
+    relation: close
+    key:
+      block: sener
+      group: Keys
+      item: +energy rate
+    unit_note: MWe
+    unit: MW
+    difference: v1 electric power of equipment item LiquefactionTrain, MWe; the ontology holds the energy rate of the electricity stream of the unit
+  - field: power_bd.SteamGenerationSystem
+    seen: live
+    relation: close
+    key:
+      block: sener
+      group: Keys
+      item: +energy rate
+    unit_note: MWe
+    unit: MW
+    difference: v1 electric power of equipment item SteamGenerationSystem, MWe; the ontology holds the energy rate of the electricity stream of the unit
+  - field: power_bd.WaterCoolingGenerationSystem
+    seen: live
+    relation: close
+    key:
+      block: sener
+      group: Keys
+      item: +energy rate
+    unit_note: MWe
+    unit: MW
+    difference: v1 electric power of equipment item WaterCoolingGenerationSystem, MWe; the ontology holds the energy rate of the electricity stream of the unit
+  - field: heat_bd
+    seen: live
+    relation: close
+    key:
+      block: sener
+      group: Keys
+      item: +energy rate
+    unit_note: MWth
+    unit: MW
+    difference: v1 heat duty per unit, MWth (pytea2.py:1942-1943); the ontology holds the energy rate of each heat stream
+  - field: heat_bd.capture_unit
+    seen: live
+    relation: close
+    key:
+      block: sener
+      group: Keys
+      item: +energy rate
+    unit_note: MWth
+    unit: MW
+    difference: v1 heat duty of capture_unit, MWth; the ontology holds the energy rate of the heat stream of the unit
+  - field: cool_bd
+    seen: live
+    relation: close
+    key:
+      block: sener
+      group: Keys
+      item: +energy rate
+    unit_note: MWth
+    unit: MW
+    difference: v1 cooling duty per equipment item, MWth (pytea2.py:1944-1945); the ontology holds the energy rate of each cooling stream
+  - field: cool_bd.capture_unit
+    seen: live
+    relation: close
+    key:
+      block: sener
+      group: Keys
+      item: +energy rate
+    unit_note: MWth
+    unit: MW
+    difference: v1 cooling duty of capture_unit, MWth; the ontology holds the energy rate of the cooling stream of the unit
+  - field: cool_bd.VacuumPump
+    seen: live
+    relation: close
+    key:
+      block: sener
+      group: Keys
+      item: +energy rate
+    unit_note: MWth
+    unit: MW
+    difference: v1 cooling duty of VacuumPump, MWth; the ontology holds the energy rate of the cooling stream of the unit
+  - field: cool_bd.GasCooler
+    seen: live
+    relation: close
+    key:
+      block: sener
+      group: Keys
+      item: +energy rate
+    unit_note: MWth
+    unit: MW
+    difference: v1 cooling duty of GasCooler, MWth; the ontology holds the energy rate of the cooling stream of the unit
+  - field: cool_bd.CentrifugalCompressor
+    seen: live
+    relation: close
+    key:
+      block: sener
+      group: Keys
+      item: +energy rate
+    unit_note: MWth
+    unit: MW
+    difference: v1 cooling duty of CentrifugalCompressor, MWth; the ontology holds the energy rate of the cooling stream of the unit
+  - field: cool_bd.LiquefactionTrain
+    seen: live
+    relation: close
+    key:
+      block: sener
+      group: Keys
+      item: +energy rate
+    unit_note: MWth
+    unit: MW
+    difference: v1 cooling duty of LiquefactionTrain, MWth; the ontology holds the energy rate of the cooling stream of the unit
+  - field: var_opex
+    seen: live
+    relation: close
+    key:
+      block: topx
+      group: Reported totals
+      item: +variable opex · currency/yr
+    unit: EUR/h
+    difference: v1 variable operating cost rates split as (electricity, heat, make-up water) in EUR/h (VariableOPEX Breakdown=True, pytea2.py:1845, 2043-2076); the ontology holds one annual variable OPEX total
+  - field: capex_bd
+    seen: live
+    relation: close
+    key:
+      block: tlvl
+      group: Cost levels, from equipment up
+      item: total overnight cost (TOC) · currency
+    unit: EUR
+    difference: v1 per-equipment capital cost at the v1 'TCR' level, EUR (get_CAPEX_bd, pytea2.py:2340-2380); the ontology holds cost levels per TEA record and Eq / BEC per capital cost line
+  - field: capex_bd.LowPressurePackedContactor_1
+    seen: live
+    relation: close
+    key:
+      block: tlvl
+      group: Cost levels, from equipment up
+      item: total overnight cost (TOC) · currency
+    unit: EUR
+    difference: v1 capital cost of equipment item LowPressurePackedContactor_1 at the v1 'TCR' level (TOC by the tree), EUR; the ontology holds cost levels per TEA record, Eq / BEC per capital cost line
+  - field: capex_bd.LowPressurePackedContactor_2
+    seen: live
+    relation: close
+    key:
+      block: tlvl
+      group: Cost levels, from equipment up
+      item: total overnight cost (TOC) · currency
+    unit: EUR
+    difference: v1 capital cost of equipment item LowPressurePackedContactor_2 at the v1 'TCR' level (TOC by the tree), EUR; the ontology holds cost levels per TEA record, Eq / BEC per capital cost line
+  - field: capex_bd.Material_1
+    seen: live
+    relation: close
+    key:
+      block: tcli
+      group: 'Capital item: pick one'
+      item: +first fill
+    unit: EUR
+    difference: v1 capital cost of the material charge Material_1 at the v1 'TCR' level, EUR; the ontology costs the first purchase of a unit's material inventory as a first_fill capital line
+  - field: capex_bd.Material_2
+    seen: live
+    relation: close
+    key:
+      block: tcli
+      group: 'Capital item: pick one'
+      item: +first fill
+    unit: EUR
+    difference: v1 capital cost of the material charge Material_2 at the v1 'TCR' level, EUR; the ontology costs the first purchase of a unit's material inventory as a first_fill capital line
+  - field: capex_bd.VacuumPump
+    seen: live
+    relation: close
+    key:
+      block: tlvl
+      group: Cost levels, from equipment up
+      item: total overnight cost (TOC) · currency
+    unit: EUR
+    difference: v1 capital cost of equipment item VacuumPump at the v1 'TCR' level (TOC by the tree), EUR; the ontology holds cost levels per TEA record, Eq / BEC per capital cost line
+  - field: capex_bd.FanVaneAxial
+    seen: live
+    relation: close
+    key:
+      block: tlvl
+      group: Cost levels, from equipment up
+      item: total overnight cost (TOC) · currency
+    unit: EUR
+    difference: v1 capital cost of equipment item FanVaneAxial at the v1 'TCR' level (TOC by the tree), EUR; the ontology holds cost levels per TEA record, Eq / BEC per capital cost line
+  - field: capex_bd.GasCooler
+    seen: live
+    relation: close
+    key:
+      block: tlvl
+      group: Cost levels, from equipment up
+      item: total overnight cost (TOC) · currency
+    unit: EUR
+    difference: v1 capital cost of equipment item GasCooler at the v1 'TCR' level (TOC by the tree), EUR; the ontology holds cost levels per TEA record, Eq / BEC per capital cost line
+  - field: capex_bd.CentrifugalCompressor
+    seen: live
+    relation: close
+    key:
+      block: tlvl
+      group: Cost levels, from equipment up
+      item: total overnight cost (TOC) · currency
+    unit: EUR
+    difference: v1 capital cost of equipment item CentrifugalCompressor at the v1 'TCR' level (TOC by the tree), EUR; the ontology holds cost levels per TEA record, Eq / BEC per capital cost line
+  - field: capex_bd.RefrigerationHeatExchanger_1
+    seen: live
+    relation: close
+    key:
+      block: tlvl
+      group: Cost levels, from equipment up
+      item: total overnight cost (TOC) · currency
+    unit: EUR
+    difference: v1 capital cost of equipment item RefrigerationHeatExchanger_1 at the v1 'TCR' level (TOC by the tree), EUR; the ontology holds cost levels per TEA record, Eq / BEC per capital cost line
+  - field: capex_bd.RefrigerationHeatExchanger_2
+    seen: live
+    relation: close
+    key:
+      block: tlvl
+      group: Cost levels, from equipment up
+      item: total overnight cost (TOC) · currency
+    unit: EUR
+    difference: v1 capital cost of equipment item RefrigerationHeatExchanger_2 at the v1 'TCR' level (TOC by the tree), EUR; the ontology holds cost levels per TEA record, Eq / BEC per capital cost line
+  - field: capex_bd.RefrigerationCompressor_1
+    seen: live
+    relation: close
+    key:
+      block: tlvl
+      group: Cost levels, from equipment up
+      item: total overnight cost (TOC) · currency
+    unit: EUR
+    difference: v1 capital cost of equipment item RefrigerationCompressor_1 at the v1 'TCR' level (TOC by the tree), EUR; the ontology holds cost levels per TEA record, Eq / BEC per capital cost line
+  - field: capex_bd.RefrigerationCompressor_2
+    seen: live
+    relation: close
+    key:
+      block: tlvl
+      group: Cost levels, from equipment up
+      item: total overnight cost (TOC) · currency
+    unit: EUR
+    difference: v1 capital cost of equipment item RefrigerationCompressor_2 at the v1 'TCR' level (TOC by the tree), EUR; the ontology holds cost levels per TEA record, Eq / BEC per capital cost line
+  - field: capex_bd.GenericHeatPump_1
+    seen: live
+    relation: close
+    key:
+      block: tlvl
+      group: Cost levels, from equipment up
+      item: total overnight cost (TOC) · currency
+    unit: EUR
+    difference: v1 capital cost of equipment item GenericHeatPump_1 at the v1 'TCR' level (TOC by the tree), EUR; the ontology holds cost levels per TEA record, Eq / BEC per capital cost line
+  - field: capex_bd.GenericHeatPump_2
+    seen: live
+    relation: close
+    key:
+      block: tlvl
+      group: Cost levels, from equipment up
+      item: total overnight cost (TOC) · currency
+    unit: EUR
+    difference: v1 capital cost of equipment item GenericHeatPump_2 at the v1 'TCR' level (TOC by the tree), EUR; the ontology holds cost levels per TEA record, Eq / BEC per capital cost line
+  - field: capex_bd.ForcedDraughtCoolingTower
+    seen: live
+    relation: close
+    key:
+      block: tlvl
+      group: Cost levels, from equipment up
+      item: total overnight cost (TOC) · currency
+    unit: EUR
+    difference: v1 capital cost of equipment item ForcedDraughtCoolingTower at the v1 'TCR' level (TOC by the tree), EUR; the ontology holds cost levels per TEA record, Eq / BEC per capital cost line
+  - field: opex_bd
+    seen: live
+    relation: close
+    key:
+      block: tkpi
+      group: Computed lifetime present values
+      item: variable opex NPV · currency
+    unit_note: EUR (NPV)
+    unit: EUR
+    difference: v1 NPV of operating cost per category (Fixed, Electricity, Heat, Makeup-water, Adsorbent, Transport, Sink) plus a discounted CO2 amount, EUR (get_OPEX_bd, pytea2.py:2243-2338)
+  - field: opex_bd.Fixed
+    seen: live
+    relation: close
+    key:
+      block: tkpi
+      group: Computed lifetime present values
+      item: fixed opex NPV · currency
+    unit_note: EUR (NPV)
+    unit: EUR
+    difference: v1 NPV of the fixed operating cost over the plant life, EUR (pytea2.py:2243-2315); the ontology splits present values into fixed, variable and replacement OPEX, not per utility or service
+  - field: opex_bd.Electricity
+    seen: live
+    relation: close
+    key:
+      block: tkpi
+      group: Computed lifetime present values
+      item: variable opex NPV · currency
+    unit_note: EUR (NPV)
+    unit: EUR
+    difference: v1 NPV of the electricity cost over the plant life, EUR (pytea2.py:2243-2315); the ontology splits present values into fixed, variable and replacement OPEX, not per utility or service
+  - field: opex_bd.Makeup-water
+    seen: live
+    relation: close
+    key:
+      block: tkpi
+      group: Computed lifetime present values
+      item: variable opex NPV · currency
+    unit_note: EUR (NPV)
+    unit: EUR
+    difference: v1 NPV of the make-up water cost over the plant life, EUR (pytea2.py:2243-2315); the ontology splits present values into fixed, variable and replacement OPEX, not per utility or service
+  - field: opex_bd.Adsorbent
+    seen: live
+    relation: close
+    key:
+      block: tkpi
+      group: Computed lifetime present values
+      item: +replacement opex NPV · currency
+    unit_note: EUR (NPV)
+    unit: EUR
+    difference: v1 NPV of the adsorbent replacement cost over the plant life, EUR (pytea2.py:2243-2315); the ontology splits present values into fixed, variable and replacement OPEX, not per utility or service
+  - field: opex_bd.Transport
+    seen: live
+    relation: close
+    key:
+      block: tkpi
+      group: Computed lifetime present values
+      item: variable opex NPV · currency
+    unit_note: EUR (NPV)
+    unit: EUR
+    difference: v1 NPV of the transport expenditure over the plant life, EUR (pytea2.py:2243-2315); the ontology splits present values into fixed, variable and replacement OPEX, not per utility or service
+  - field: opex_bd.Sink
+    seen: live
+    relation: close
+    key:
+      block: tkpi
+      group: Computed lifetime present values
+      item: variable opex NPV · currency
+    unit_note: EUR (NPV)
+    unit: EUR
+    difference: v1 NPV of the sink expenditure over the plant life, EUR (pytea2.py:2243-2315); the ontology splits present values into fixed, variable and replacement OPEX, not per utility or service
+  - field: opex_bd.npv_CO2_to_sink
+    seen: live
+    relation: close
+    key:
+      block: tkpi
+      group: Computed lifetime present values
+      item: +discounted basis quantity · unit of the quantity kind of the levelisation basis
+    unit_note: kg (discounted)
+    unit: kg
+    difference: one of several cloud fields folded into this key
+  - field: power_output_ccs
+    seen: live
+    relation: close
+    key:
+      block: sener
+      group: Keys
+      item: +energy rate
+    unit: MW
+    difference: v1 net power output of a power plant with capture, MW (pytea2.py:1849, 1955-1956); live null; the ontology holds energy rates of streams and a rated plant power
+  - field: cac_approx_neg
+    seen: live
+    relation: close
+    key:
+      block: tkpi
+      group: Levelised per unit of levelisation basis
+      item: +levelised cost · currency per unit of the quantity kind of the levelisation basis
+    unit_note: EUR/tCO2
+    unit: EUR/t
+    difference: v1 CAC with the CO2-avoided denominator replaced by a smooth non-negative approximation (pytea2.py:2858-2900; tea/util.py:691-699); an optimiser helper, not a cost result the ontology names
+  - field: specca_approx_neg
+    seen: live
+    relation: close
+    key:
+      block: cond
+      group: Performance indicators
+      item: +specific energy · J/kg · product stream in the Value basis
+    unit_note: MJ/kgCO2
+    unit: MJ/kg
+    difference: 'v1 SPECCA, primary energy demand of the utilities (minus that of a reference where one is set) per CO2 avoided (pytea2.py:2706-2763) with the denominator replaced by a smooth non-negative approximation (tea/util.py:691-699); the ontology specific_energy is energy used per unit mass of the product stream named in the Value basis: primary energy instead of energy used, CO2 avoided instead of a product stream; unit MJ/kgCO2 vs J/kg'
+  - field: product_vol_flow_column_out
+    seen: live
+    relation: exact
+    key:
+      block: sflow
+      group: 'Total flow: pick one'
+      item: volumetric flow rate · m3/s · Conditions name (Conditions · Flow and mixing)
+    unit: m3/h
+    difference: volumetric flow of the product stream at the column outlet, v1 product molar flow / molar density at the column outlet (pytea2.py:1180-1189, 1538-1546); unit m3/h vs m3/s
+  - field: climate_change
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Climate change and air
+      item: Climate Change · kg CO2-Eq
+    difference: 'the tree item is the EF 3.1 impact category ''Climate Change · kg CO2-Eq'' (method row: name, unit, characterisation model), not a result; the cloud column holds the computed result in this category per a functional unit the record does not state (live null), which the ontology holds as lcmp impact keyed by this category; the category name matches the v1 EF 3.1 list, spelling snake_case'
+  - field: climate_change_biogenic
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Climate change and air
+      item: 'Climate Change: Biogenic · kg CO2-Eq'
+    difference: 'the tree item is the EF 3.1 impact category ''Climate Change: Biogenic · kg CO2-Eq'' (method row: name, unit, characterisation model), not a result; the cloud column holds the computed result in this category per a functional unit the record does not state (live null), which the ontology holds as lcmp impact keyed by this category; the category name matches the v1 EF 3.1 list, spelling snake_case'
+  - field: climate_change_fossil
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Climate change and air
+      item: 'Climate Change: Fossil · kg CO2-Eq'
+    difference: 'the tree item is the EF 3.1 impact category ''Climate Change: Fossil · kg CO2-Eq'' (method row: name, unit, characterisation model), not a result; the cloud column holds the computed result in this category per a functional unit the record does not state (live null), which the ontology holds as lcmp impact keyed by this category; the category name matches the v1 EF 3.1 list, spelling snake_case'
+  - field: climate_change_land_use_and_land_use_change
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Climate change and air
+      item: 'Climate Change: Land Use And Land Use Change · kg CO2-Eq'
+    difference: 'the tree item is the EF 3.1 impact category ''Climate Change: Land Use And Land Use Change · kg CO2-Eq'' (method row: name, unit, characterisation model), not a result; the cloud column holds the computed result in this category per a functional unit the record does not state (live null), which the ontology holds as lcmp impact keyed by this category; the category name matches the v1 EF 3.1 list, spelling snake_case'
+  - field: water_use
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Resources, land and water
+      item: Water Use · m3 world Eq deprived
+    difference: 'the tree item is the EF 3.1 impact category ''Water Use · m3 world Eq deprived'' (method row: name, unit, characterisation model), not a result; the cloud column holds the computed result in this category per a functional unit the record does not state (live null), which the ontology holds as lcmp impact keyed by this category; the category name matches the v1 EF 3.1 list, spelling snake_case'
+  - field: energy_resources_non_renewable
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Resources, land and water
+      item: 'Energy Resources: Non-Renewable · MJ, net calorific value'
+    difference: 'the tree item is the EF 3.1 impact category ''Energy Resources: Non-Renewable · MJ, net calorific value'' (method row: name, unit, characterisation model), not a result; the cloud column holds the computed result in this category per a functional unit the record does not state (live null), which the ontology holds as lcmp impact keyed by this category; the category name matches the v1 EF 3.1 list, spelling snake_case'
+  - field: material_resources_metals_minerals
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Resources, land and water
+      item: 'Material Resources: Metals/Minerals · kg Sb-Eq'
+    difference: 'the tree item is the EF 3.1 impact category ''Material Resources: Metals/Minerals · kg Sb-Eq'' (method row: name, unit, characterisation model), not a result; the cloud column holds the computed result in this category per a functional unit the record does not state (live null), which the ontology holds as lcmp impact keyed by this category; the category name matches the v1 EF 3.1 list, spelling snake_case'
+  - field: land_use
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Resources, land and water
+      item: Land Use · dimensionless
+    difference: 'the tree item is the EF 3.1 impact category ''Land Use · dimensionless'' (method row: name, unit, characterisation model), not a result; the cloud column holds the computed result in this category per a functional unit the record does not state (live null), which the ontology holds as lcmp impact keyed by this category; the category name matches the v1 EF 3.1 list, spelling snake_case'
+  - field: acidification
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Acidification and eutrophication
+      item: Acidification · mol H+-Eq
+    difference: 'the tree item is the EF 3.1 impact category ''Acidification · mol H+-Eq'' (method row: name, unit, characterisation model), not a result; the cloud column holds the computed result in this category per a functional unit the record does not state (live null), which the ontology holds as lcmp impact keyed by this category; the category name matches the v1 EF 3.1 list, spelling snake_case'
+  - field: ecotoxicity_freshwater
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Toxicity
+      item: 'Ecotoxicity: Freshwater · CTUe'
+    difference: 'the tree item is the EF 3.1 impact category ''Ecotoxicity: Freshwater · CTUe'' (method row: name, unit, characterisation model), not a result; the cloud column holds the computed result in this category per a functional unit the record does not state (live null), which the ontology holds as lcmp impact keyed by this category; the category name matches the v1 EF 3.1 list, spelling snake_case'
+  - field: ecotoxicity_freshwater_inorganics
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Toxicity
+      item: 'Ecotoxicity: Freshwater, Inorganics · CTUe'
+    difference: 'the tree item is the EF 3.1 impact category ''Ecotoxicity: Freshwater, Inorganics · CTUe'' (method row: name, unit, characterisation model), not a result; the cloud column holds the computed result in this category per a functional unit the record does not state (live null), which the ontology holds as lcmp impact keyed by this category; the category name matches the v1 EF 3.1 list, spelling snake_case'
+  - field: ecotoxicity_freshwater_organics
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Toxicity
+      item: 'Ecotoxicity: Freshwater, Organics · CTUe'
+    difference: 'the tree item is the EF 3.1 impact category ''Ecotoxicity: Freshwater, Organics · CTUe'' (method row: name, unit, characterisation model), not a result; the cloud column holds the computed result in this category per a functional unit the record does not state (live null), which the ontology holds as lcmp impact keyed by this category; the category name matches the v1 EF 3.1 list, spelling snake_case'
+  - field: eutrophication_freshwater
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Acidification and eutrophication
+      item: 'Eutrophication: Freshwater · kg P-Eq'
+    difference: 'the tree item is the EF 3.1 impact category ''Eutrophication: Freshwater · kg P-Eq'' (method row: name, unit, characterisation model), not a result; the cloud column holds the computed result in this category per a functional unit the record does not state (live null), which the ontology holds as lcmp impact keyed by this category; the category name matches the v1 EF 3.1 list, spelling snake_case'
+  - field: eutrophication_marine
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Acidification and eutrophication
+      item: 'Eutrophication: Marine · kg N-Eq'
+    difference: 'the tree item is the EF 3.1 impact category ''Eutrophication: Marine · kg N-Eq'' (method row: name, unit, characterisation model), not a result; the cloud column holds the computed result in this category per a functional unit the record does not state (live null), which the ontology holds as lcmp impact keyed by this category; the category name matches the v1 EF 3.1 list, spelling snake_case'
+  - field: eutrophication_terrestrial
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Acidification and eutrophication
+      item: 'Eutrophication: Terrestrial · mol N-Eq'
+    difference: 'the tree item is the EF 3.1 impact category ''Eutrophication: Terrestrial · mol N-Eq'' (method row: name, unit, characterisation model), not a result; the cloud column holds the computed result in this category per a functional unit the record does not state (live null), which the ontology holds as lcmp impact keyed by this category; the category name matches the v1 EF 3.1 list, spelling snake_case'
+  - field: human_toxicity_carcinogenic
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Toxicity
+      item: 'Human Toxicity: Carcinogenic · CTUh'
+    difference: 'the tree item is the EF 3.1 impact category ''Human Toxicity: Carcinogenic · CTUh'' (method row: name, unit, characterisation model), not a result; the cloud column holds the computed result in this category per a functional unit the record does not state (live null), which the ontology holds as lcmp impact keyed by this category; the category name matches the v1 EF 3.1 list, spelling snake_case'
+  - field: human_toxicity_carcinogenic_inorganics
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Toxicity
+      item: 'Human Toxicity: Carcinogenic, Inorganics · CTUh'
+    difference: 'the tree item is the EF 3.1 impact category ''Human Toxicity: Carcinogenic, Inorganics · CTUh'' (method row: name, unit, characterisation model), not a result; the cloud column holds the computed result in this category per a functional unit the record does not state (live null), which the ontology holds as lcmp impact keyed by this category; the category name matches the v1 EF 3.1 list, spelling snake_case'
+  - field: human_toxicity_carcinogenic_organics
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Toxicity
+      item: 'Human Toxicity: Carcinogenic, Organics · CTUh'
+    difference: 'the tree item is the EF 3.1 impact category ''Human Toxicity: Carcinogenic, Organics · CTUh'' (method row: name, unit, characterisation model), not a result; the cloud column holds the computed result in this category per a functional unit the record does not state (live null), which the ontology holds as lcmp impact keyed by this category; the category name matches the v1 EF 3.1 list, spelling snake_case'
+  - field: human_toxicity_noncarcinogenic
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Toxicity
+      item: 'Human Toxicity: Non-Carcinogenic · CTUh'
+    difference: 'the tree item is the EF 3.1 impact category ''Human Toxicity: Non-Carcinogenic · CTUh'' (method row: name, unit, characterisation model), not a result; the cloud column holds the computed result in this category per a functional unit the record does not state (live null), which the ontology holds as lcmp impact keyed by this category; the category name matches the v1 EF 3.1 list, spelling snake_case'
+  - field: human_toxicity_noncarcinogenic_inorganics
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Toxicity
+      item: 'Human Toxicity: Non-Carcinogenic, Inorganics · CTUh'
+    difference: 'the tree item is the EF 3.1 impact category ''Human Toxicity: Non-Carcinogenic, Inorganics · CTUh'' (method row: name, unit, characterisation model), not a result; the cloud column holds the computed result in this category per a functional unit the record does not state (live null), which the ontology holds as lcmp impact keyed by this category; the category name matches the v1 EF 3.1 list, spelling snake_case'
+  - field: human_toxicity_noncarcinogenic_organics
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Toxicity
+      item: 'Human Toxicity: Non-Carcinogenic, Organics · CTUh'
+    difference: 'the tree item is the EF 3.1 impact category ''Human Toxicity: Non-Carcinogenic, Organics · CTUh'' (method row: name, unit, characterisation model), not a result; the cloud column holds the computed result in this category per a functional unit the record does not state (live null), which the ontology holds as lcmp impact keyed by this category; the category name matches the v1 EF 3.1 list, spelling snake_case'
+  - field: particulate_matter_formation
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Climate change and air
+      item: Particulate Matter Formation · disease incidence
+    difference: 'the tree item is the EF 3.1 impact category ''Particulate Matter Formation · disease incidence'' (method row: name, unit, characterisation model), not a result; the cloud column holds the computed result in this category per a functional unit the record does not state (live null), which the ontology holds as lcmp impact keyed by this category; the category name matches the v1 EF 3.1 list, spelling snake_case'
+  - field: ozone_depletion
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Climate change and air
+      item: Ozone Depletion · kg CFC-11-Eq
+    difference: 'the tree item is the EF 3.1 impact category ''Ozone Depletion · kg CFC-11-Eq'' (method row: name, unit, characterisation model), not a result; the cloud column holds the computed result in this category per a functional unit the record does not state (live null), which the ontology holds as lcmp impact keyed by this category; the category name matches the v1 EF 3.1 list, spelling snake_case'
+  - field: photochemical_oxidant_formation_human_health
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Climate change and air
+      item: 'Photochemical Oxidant Formation: Human Health · kg NMVOC-Eq'
+    difference: 'the tree item is the EF 3.1 impact category ''Photochemical Oxidant Formation: Human Health · kg NMVOC-Eq'' (method row: name, unit, characterisation model), not a result; the cloud column holds the computed result in this category per a functional unit the record does not state (live null), which the ontology holds as lcmp impact keyed by this category; the category name matches the v1 EF 3.1 list, spelling snake_case'
+  - field: ionising_radiation_human_health
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Climate change and air
+      item: 'Ionising Radiation: Human Health · kBq U235-Eq'
+    difference: 'the tree item is the EF 3.1 impact category ''Ionising Radiation: Human Health · kBq U235-Eq'' (method row: name, unit, characterisation model), not a result; the cloud column holds the computed result in this category per a functional unit the record does not state (live null), which the ontology holds as lcmp impact keyed by this category; the category name matches the v1 EF 3.1 list, spelling snake_case'
+  - field: climate_change_capture_plant_boundary
+    seen: live
+    relation: close
+    key:
+      block: lef
+      group: Climate change and air
+      item: Climate Change · kg CO2-Eq
+    difference: 'v1 ''Climate change - Capture plant boundary'' (cases.py:399): Climate Change result on a reduced boundary, the capture plant only; the ontology records a reduced-boundary result by excluded_stages on a computed result; live null'

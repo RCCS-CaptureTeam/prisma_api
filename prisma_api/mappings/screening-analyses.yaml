@@ -1,0 +1,46 @@
+endpoint: /api/v2/screening-analyses/
+group: cases_outputs
+views:
+- server_status: 404 on list path
+  paths:
+  - /api/v2/screening-analyses/{analysis_id}/bundle/
+  blocks:
+  - pstudy
+  - ttea
+  organisation_difference: one screening analysis bundle with its case study and Scope rows; the ontology has no screening-analysis record, only the study purpose screening and the TEA results per system
+  reorganisation_hint: fix the 404 list path; expose the screening analysis as a study of purpose screening whose cases carry scenario_label
+  fields:
+  - field: analysis_id
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: cloud row primary key; the ontology record ids are its own, not the cloud PK
+    key:
+      block: dbrec
+      group: Record identity and references
+      item: +row identifier
+  - field: case_study
+    seen: documented
+    relation: close
+    key:
+      block: pstudy
+      group: Keys
+      item: scenario label
+    difference: meaning not stated by prisma_api; cloud nested case-study object ({name}, example 'Alpha 2030'); the ontology labels the case by scenario_label of the Study specification
+  - field: results
+    seen: documented
+    relation: close
+    key:
+      block: ttea
+      group: Keys
+      item: +results
+    difference: cloud results list of the screening analysis, content not stated (example []); mapped on the endpoint purpose only; the ontology results are the cost and financial results of one TEA record
+  - field: analysis.scopes
+    seen: documented
+    relation: close
+    kind: housekeeping
+    difference: 'container: the embedded list of Scope rows (API_reference_V2_raw.md:482-484) whose columns are placed one by one under the scopes root'
+    key:
+      block: dbrec
+      group: Schemas and catalogue metadata
+      item: +field container
