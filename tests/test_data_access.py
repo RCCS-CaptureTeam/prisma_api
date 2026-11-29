@@ -83,21 +83,21 @@ P2 = {"id": 2, "region": "FR", "Value": 0.2, "Units": "EUR/kWh", "Year": 2030}
 P3 = {"id": 3, "region": "GB", "Value": 0.25, "Units": "GBP/kWh", "Year": 2040}
 
 
-def write_folder(path, docs):
+# a mappings folder of the given files, put in place of the package folder
+def use_folder(monkeypatch, path, docs):
     path.mkdir(parents=True, exist_ok=True)
     for name in ("items.csv", "SOURCE.json"):
         shutil.copy(da.FOLDER / name, path / name)
     for name, doc in docs.items():
         (path / name).write_text(yaml.safe_dump(doc, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    monkeypatch.setattr(da, "_package_maps", lambda: da._load(path))
     return path
 
 
 @pytest.fixture
 def maps(tmp_path, monkeypatch):
-    folder = write_folder(tmp_path / "mappings", {"carbon-zeopp.yaml": WIDE, "material-properties.yaml": TABLE,
-                                                  "region-costs.yaml": PRICES, "heat-capacity.yaml": UNREAD})
-    monkeypatch.setattr(da, "_package_maps", lambda: da._load(folder))
-    return folder
+    return use_folder(monkeypatch, tmp_path / "mappings", {"carbon-zeopp.yaml": WIDE, "material-properties.yaml": TABLE,
+                                                           "region-costs.yaml": PRICES, "heat-capacity.yaml": UNREAD})
 
 
 @pytest.fixture
@@ -189,9 +189,8 @@ def test_validate_mappings_lists_every_defect(tmp_path, monkeypatch):
     r["names"] = {"T": "/common/condition#no such item"}
     bad["views"][0]["fields"][4]["unit"] = "per row, given by units"
     bad["views"][0]["fields"][5]["unit_field"] = "units"
-    folder = write_folder(tmp_path / "m", {"a.yaml": bad})
+    folder = use_folder(monkeypatch, tmp_path / "m", {"a.yaml": bad})
     (folder / "b.yaml").write_text("endpoint: [\n", encoding="utf-8")
-    monkeypatch.setattr(da, "_package_maps", lambda: da._load(folder))
     with pytest.raises(da.DataAccessError) as e:
         da.validate_mappings()
     msg = str(e.value)
@@ -217,8 +216,7 @@ def test_validate_mappings_lists_every_defect(tmp_path, monkeypatch):
 def test_validate_mappings_read_shapes(tmp_path, monkeypatch, change, part):
     bad = json.loads(json.dumps(WIDE))
     change(bad["views"][0]["read"])
-    folder = write_folder(tmp_path / "m", {"a.yaml": bad})
-    monkeypatch.setattr(da, "_package_maps", lambda: da._load(folder))
+    use_folder(monkeypatch, tmp_path / "m", {"a.yaml": bad})
     with pytest.raises(da.DataAccessError) as e:
         da.validate_mappings()
     assert part in str(e.value)
@@ -228,11 +226,10 @@ def test_validate_mappings_dotted_record_field(tmp_path, monkeypatch):
     ok = json.loads(json.dumps(WIDE))
     ok["views"][0]["read"]["row"]["source"] = "reference_doi.Doi"
     ok["views"][0]["fields"][4]["unit_field"] = "reference_doi.unit"
-    folder = write_folder(tmp_path / "m", {"a.yaml": ok})
-    monkeypatch.setattr(da, "_package_maps", lambda: da._load(folder))
+    folder = use_folder(monkeypatch, tmp_path / "m", {"a.yaml": ok})
     assert da.validate_mappings()["readable_views"] == 1
     ok["views"][0]["read"]["row"]["source"] = "reference.Doi"
-    write_folder(folder, {"a.yaml": ok})
+    use_folder(monkeypatch, folder, {"a.yaml": ok})
     with pytest.raises(da.DataAccessError, match="record field 'reference.Doi' is not a field"):
         da.validate_mappings()
 
@@ -575,8 +572,7 @@ def test_resolve_document_all_three_forms_and_lock(maps, v2):
 def test_resolve_document_reads_each_source_once(tmp_path, monkeypatch, v2):
     wide = json.loads(json.dumps(WIDE))
     del wide["views"][0]["read"]["page"]
-    folder = write_folder(tmp_path / "m", {"carbon-zeopp.yaml": wide})
-    monkeypatch.setattr(da, "_package_maps", lambda: da._load(folder))
+    use_folder(monkeypatch, tmp_path / "m", {"carbon-zeopp.yaml": wide})
     resp_lib.add(resp_lib.GET, f"{API}/carbon-zeopp/", json={"results": [R1]})
     resp_lib.add(resp_lib.GET, f"{API}/table-timestamps/", json={"timestamps": {}})
     ref = {"$data": "/material/property", "name": "LAGNAK", "species": "CO2", "binding": "b"}

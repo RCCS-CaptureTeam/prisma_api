@@ -10,6 +10,7 @@ import responses as resp_lib
 
 from prisma_api import PrismaAPIv2, PrismaConflictError
 from prisma_api import case_sync as cs
+from tests.test_data_access import API, DENSITY, PRICE, SPEC, fld, use_folder
 
 BASE = "https://prisma-platform.org/api/v2/study-builds/"
 
@@ -372,44 +373,24 @@ def test_exactly_one_design(api):
 
 # ── resolve: $data / $request inputs ─────────────────────────────────────────
 
-API_V2 = "https://prisma-platform.org/api/v2"
-DENSITY = "/material/property/pure#density"
-SPEC = {"get": "/cost-indices/", "params": {"year": 2024}, "take": "/results/0/CEPCI", "unit": "1"}
 ZEOPP = {"endpoint": "/api/v2/carbon-zeopp/", "group": "science", "views": [{
     "server_status": "live record", "paths": ["/api/v2/carbon-zeopp/"],
     "read": {"path": "/carbon-zeopp/", "results": "results", "table": "Carbon_ZeoPP",
              "filters": {"material": "mof"}, "row": {"id": "id", "material": "mof"}},
     "blocks": ["dset", "ppure"],
-    "fields": [{"field": "id", "seen": "both", "relation": "close", "key": {"block": "dset", "group": "Keys", "item": "id"}},
-               {"field": "mof", "seen": "both", "relation": "close", "key": {"block": "dset", "group": "Keys", "item": "+material"}},
-               {"field": "Density_g_per_cm3", "seen": "both", "relation": "close", "unit": "g/cm3",
-                "key": {"block": "ppure", "group": "All phases", "item": "density"}}]}]}
-PRICE = "/cost/operating/price-record#price"
+    "fields": [fld("id", "dset", "Keys", "id"), fld("mof", "dset", "Keys", "+material"),
+               fld("Density_g_per_cm3", "ppure", "All phases", "density", unit="g/cm3")]}]}
 PRICES = {"endpoint": "/api/v2/region-costs/", "group": "tea_lca", "views": [{
     "server_status": "live record", "paths": ["/api/v2/region-costs/"],
     "read": {"path": "/region-costs/", "results": "results", "row": {"id": "id", "price_year": "Year"}},
     "blocks": ["tprc", "tpb", "pval"],
-    "fields": [{"field": "Value", "seen": "both", "relation": "close", "unit_field": "Units",
-                "key": {"block": "tprc", "group": "Keys", "item": "price"}},
-               {"field": "Units", "seen": "both", "relation": "close", "key": {"block": "pval", "group": "Keys", "item": "unit"}},
-               {"field": "Year", "seen": "both", "relation": "close",
-                "key": {"block": "tpb", "group": "Keys", "item": "price year · calendar year; a period is its low and high"}}]}]}
+    "fields": [fld("Value", "tprc", "Keys", "price", unit_field="Units"), fld("Units", "pval", "Keys", "unit"),
+               fld("Year", "tpb", "Keys", "price year · calendar year; a period is its low and high")]}]}
 
 
 @pytest.fixture
 def ref_maps(tmp_path, monkeypatch):
-    import shutil
-
-    import yaml
-
-    from prisma_api import data_access as da
-    folder = tmp_path / "mappings"
-    folder.mkdir()
-    for name in ("items.csv", "SOURCE.json"):
-        shutil.copy(da.FOLDER / name, folder / name)
-    (folder / "carbon-zeopp.yaml").write_text(yaml.safe_dump(ZEOPP, sort_keys=False), encoding="utf-8")
-    (folder / "region-costs.yaml").write_text(yaml.safe_dump(PRICES, sort_keys=False), encoding="utf-8")
-    monkeypatch.setattr(da, "_package_maps", lambda: da._load(folder))
+    use_folder(monkeypatch, tmp_path / "mappings", {"carbon-zeopp.yaml": ZEOPP, "region-costs.yaml": PRICES})
 
 
 def ref_doc():
@@ -431,12 +412,20 @@ def ref_case(tmp_path):
     return path
 
 
+# prisma_api.init of the command line gives the test client
+@pytest.fixture
+def cli_api(api, monkeypatch):
+    class Api:
+        v2 = api
+    monkeypatch.setattr("prisma_api.init", lambda local_dev=False: Api)
+
+
 def add_cloud(density=1.2, cepci=800.0):
-    resp_lib.add(resp_lib.GET, f"{API_V2}/cost-indices/", json={"results": [{"year": 2024, "CEPCI": cepci}]},
+    resp_lib.add(resp_lib.GET, f"{API}/cost-indices/", json={"results": [{"year": 2024, "CEPCI": cepci}]},
                  match=[resp_lib.matchers.query_param_matcher({"year": "2024"})])
-    resp_lib.add(resp_lib.GET, f"{API_V2}/carbon-zeopp/", json={"results": [{"id": 1, "mof": "LAGNAK", "Density_g_per_cm3": density}]},
+    resp_lib.add(resp_lib.GET, f"{API}/carbon-zeopp/", json={"results": [{"id": 1, "mof": "LAGNAK", "Density_g_per_cm3": density}]},
                  match=[resp_lib.matchers.query_param_matcher({"mof": "LAGNAK"})])
-    resp_lib.add(resp_lib.GET, f"{API_V2}/table-timestamps/", json={"timestamps": {"Carbon_ZeoPP": "2026-11-01T10:00:00Z"}})
+    resp_lib.add(resp_lib.GET, f"{API}/table-timestamps/", json={"timestamps": {"Carbon_ZeoPP": "2026-11-01T10:00:00Z"}})
 
 
 @resp_lib.activate
@@ -481,10 +470,7 @@ def test_lock_changes_lists_changed_values_and_rows(ref_maps, ref_case, api):
 
 
 @resp_lib.activate
-def test_cli_resolve_and_check(ref_maps, ref_case, api, monkeypatch, capsys):
-    class Api:
-        v2 = api
-    monkeypatch.setattr("prisma_api.init", lambda local_dev=False: Api)
+def test_cli_resolve_and_check(ref_maps, ref_case, cli_api, capsys):
     binding = str(ref_case.with_name("bindings.yaml"))
     add_cloud()
     assert cs.main(["resolve", str(ref_case), "--binding", binding]) == 0
@@ -503,23 +489,19 @@ def test_cli_resolve_and_check(ref_maps, ref_case, api, monkeypatch, capsys):
 
 
 @resp_lib.activate
-def test_lock_changes_lists_a_row_change_with_the_same_value(ref_maps, ref_case, api, monkeypatch, capsys):
+def test_lock_changes_lists_a_row_change_with_the_same_value(ref_maps, ref_case, api, cli_api, capsys):
     binding = ref_case.with_name("bindings.yaml")
     add_cloud()
     cs.resolve(api, ref_case, binding)
     resp_lib.reset()
-    resp_lib.add(resp_lib.GET, f"{API_V2}/cost-indices/", json={"results": [{"year": 2024, "CEPCI": 800.0}]})
-    resp_lib.add(resp_lib.GET, f"{API_V2}/carbon-zeopp/",
+    resp_lib.add(resp_lib.GET, f"{API}/cost-indices/", json={"results": [{"year": 2024, "CEPCI": 800.0}]})
+    resp_lib.add(resp_lib.GET, f"{API}/carbon-zeopp/",
                  json={"results": [{"id": 1, "mof": "LAGNAK", "Density_g_per_cm3": 1.2, "Round": 2}]})
-    resp_lib.add(resp_lib.GET, f"{API_V2}/table-timestamps/", json={"timestamps": {"Carbon_ZeoPP": "2026-11-01T10:00:00Z"}})
+    resp_lib.add(resp_lib.GET, f"{API}/table-timestamps/", json={"timestamps": {"Carbon_ZeoPP": "2026-11-01T10:00:00Z"}})
     changes = cs.lock_changes(api, ref_case, binding)
     assert [c["path"] for c in changes] == ["/graph/nodes/1/config/rho", "/graph/nodes/1/config/sorbent"]
     assert changes[0]["was"]["value"] == changes[0]["now"]["value"] == 1.2
     assert changes[0]["was"]["hashes"] != changes[0]["now"]["hashes"]
-
-    class Api:
-        v2 = api
-    monkeypatch.setattr("prisma_api.init", lambda local_dev=False: Api)
     assert cs.main(["resolve", str(ref_case), "--binding", str(binding), "--check"]) == 1
     assert "/graph/nodes/1/config/rho: 1.2 -> 1.2 (rows changed)" in capsys.readouterr().out
 
@@ -533,12 +515,9 @@ def test_a_case_without_references_resolves_to_an_empty_lock(api, tmp_path):
     assert cs.lock_changes(api, path) == []
 
 
-def test_a_file_that_is_not_a_lock_is_a_sync_error(api, tmp_path, monkeypatch, capsys):
+def test_a_file_that_is_not_a_lock_is_a_sync_error(api, cli_api, tmp_path, capsys):
     path = tmp_path / "bad.json"
     path.write_text(json.dumps(graph()) + "\n")
-    class Api:
-        v2 = api
-    monkeypatch.setattr("prisma_api.init", lambda local_dev=False: Api)
     for text in ("[]", '{"references": [{"value": 1}]}', '{"references": 3}',
                  '{"references": [{"path": "/a", "binding": {}, "reference": {"$data": "/b"}}]}'):
         path.with_name("bad.lock.json").write_text(text)
@@ -660,7 +639,7 @@ def test_a_study_filter_change_has_the_cause_case(ref_maps, api, tmp_path):
     doc["study"] = {"price_year": 2030}
     path = tmp_path / "priced.json"
     path.write_text(json.dumps(doc) + "\n")
-    resp_lib.add(resp_lib.GET, f"{API_V2}/region-costs/", json={"results": [
+    resp_lib.add(resp_lib.GET, f"{API}/region-costs/", json={"results": [
         {"id": 1, "Value": 0.18, "Units": "GBP/kWh", "Year": 2030}, {"id": 2, "Value": 0.25, "Units": "GBP/kWh", "Year": 2040}]})
     assert cs.resolve(api, path)["references"][0]["value"] == 0.18
     doc["study"]["price_year"] = 2040
@@ -694,10 +673,7 @@ def test_cli_resolve_connects_only_to_send_a_request(ref_maps, ref_case, api, mo
 
 
 @resp_lib.activate
-def test_cli_resolve_exit_codes(ref_maps, ref_case, api, monkeypatch, capsys):
-    class Api:
-        v2 = api
-    monkeypatch.setattr("prisma_api.init", lambda local_dev=False: Api)
+def test_cli_resolve_exit_codes(ref_maps, ref_case, cli_api, capsys):
     binding = str(ref_case.with_name("bindings.yaml"))
     add_cloud()
     assert cs.main(["resolve", str(ref_case), "--binding", binding]) == 0
@@ -711,7 +687,7 @@ def test_cli_resolve_exit_codes(ref_maps, ref_case, api, monkeypatch, capsys):
     assert "  case: the case changed outside its references" in out.out and "--upgrade" in out.err
     assert cs.main(["resolve", str(ref_case), "--binding", binding, "--upgrade"]) == 0
     resp_lib.reset()
-    resp_lib.add(resp_lib.GET, f"{API_V2}/cost-indices/", status=500)
+    resp_lib.add(resp_lib.GET, f"{API}/cost-indices/", status=500)
     assert cs.main(["resolve", str(ref_case), "--binding", binding, "--upgrade"]) == 2
     assert "500 Server Error" in capsys.readouterr().err
     resp_lib.reset()

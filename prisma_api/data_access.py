@@ -145,14 +145,7 @@ def mappings() -> _Maps:
 # ── Addresses ────────────────────────────────────────────────────────────────
 
 def json_key(name: str) -> str:
-    """Item name with ``_`` for each space.
-
-    Args:
-        name: ontology item name, such as ``heat capacity``.
-
-    Returns:
-        The name as a JSON key, such as ``heat_capacity``.
-    """
+    """Item name with ``_`` for each space: ``heat capacity`` gives ``heat_capacity``."""
     return name.replace(" ", "_")
 
 
@@ -270,10 +263,11 @@ def validate_mappings() -> dict:
         if not isinstance(r.get("path"), str):
             bad.append(f"{where}: read has no path")
         bad += [f"{where}: read key {k!r} is not one of {', '.join(_READ_KEYS)}" for k in r if k not in _READ_KEYS]
-        for part in ("page", "filters", "row", "spell", "fixed", "names"):
+        parts = ("page", "filters", "row", "spell", "fixed", "names")
+        for part in parts:
             if part in r and not isinstance(r[part], dict):
                 bad.append(f"{where}: read.{part} is not a mapping")
-        sub = {p: r.get(p) if isinstance(r.get(p), dict) else {} for p in ("filters", "row", "spell", "fixed", "names")}
+        sub = {p: r[p] if isinstance(r.get(p), dict) else {} for p in parts}
         for part, extra in (("filters", ()), ("row", ("id", "source")), ("spell", ()), ("fixed", ("id", "source"))):
             for k in sub[part]:
                 head = str(k).split(".", 1)[0] if part == "row" else k
@@ -292,7 +286,7 @@ def validate_mappings() -> dict:
                     bad.append(f"{where}: read.row {k!r}: split is not [<separator>, <index>]")
             if not _is_field(field, names):
                 bad.append(f"{where}: read.row {k!r}: record field {field!r} is not a field of the view")
-        page = r.get("page") if isinstance(r.get("page"), dict) else {}
+        page = sub["page"]
         if "limit" in page and not (type(page["limit"]) is int and page["limit"] > 0):
             bad.append(f"{where}: read.page.limit {page['limit']!r} is not an integer > 0")
         if "offset" in page and type(page["offset"]) is not int:
@@ -522,14 +516,7 @@ def _values(v2, key: str, unit: str | None, hard: dict, soft: dict) -> list[tupl
 
 
 def content_hash(obj: Any) -> str:
-    """Hash of a JSON value that names its algorithm.
-
-    Args:
-        obj: JSON value.
-
-    Returns:
-        ``sha256:<hex>`` of ``prisma_api.ontology.canonical_json(obj)``.
-    """
+    """``sha256:<hex>`` of ``prisma_api.ontology.canonical_json(obj)``."""
     return "sha256:" + sha256_of(obj)
 
 

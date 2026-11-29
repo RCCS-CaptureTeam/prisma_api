@@ -470,10 +470,8 @@ def _resolve_paths(case: str | Path, out: str | Path | None) -> tuple[Path, Path
     return folder / (case.stem + RESOLVED_SUFFIX), folder / (case.stem + LOCK_SUFFIX)
 
 
-# case document and bindings (a dict, or a JSON or YAML file)
-def _resolve_inputs(case: str | Path, bindings: dict | str | Path | None) -> tuple[dict, dict | None]:
-    import yaml
-
+# case document: a JSON object
+def _read_case(case: str | Path) -> dict:
     case = Path(case)
     try:
         doc = json.loads(case.read_text(encoding="utf-8"))
@@ -481,8 +479,15 @@ def _resolve_inputs(case: str | Path, bindings: dict | str | Path | None) -> tup
         raise SyncError(f"cannot read {case}: {exc}") from exc
     if not isinstance(doc, dict):
         raise SyncError(f"{case} does not hold a JSON object")
+    return doc
+
+
+# bindings: a dict, None, or the path of a JSON or YAML file
+def _read_bindings(bindings: dict | str | Path | None) -> dict | None:
+    import yaml
+
     if bindings is None or isinstance(bindings, dict):
-        return doc, bindings
+        return bindings
     path = Path(bindings)
     try:
         text = path.read_text(encoding="utf-8")
@@ -491,7 +496,7 @@ def _resolve_inputs(case: str | Path, bindings: dict | str | Path | None) -> tup
         raise SyncError(f"cannot read the bindings {path}: {exc}") from exc
     if not isinstance(data, dict):
         raise SyncError(f"{path} must hold {{<binding name>: {{<model field>: <item address>}}}}")
-    return doc, data
+    return data
 
 
 class LockChanged(SyncError):
@@ -593,7 +598,8 @@ def resolve(api, case: str | Path, bindings: dict | str | Path | None = None,
         prisma_api.data_access.DataAccessError: a reference does not resolve.
         requests.RequestException: a request fails.
     """
-    doc, binds = _resolve_inputs(case, bindings)
+    doc = _read_case(case)
+    binds = _read_bindings(bindings)
     resolved_path, lock_path = _resolve_paths(case, out)
     old = _read_lock(lock_path)
     names = binds or {}
@@ -639,7 +645,8 @@ def lock_changes(api, case: str | Path, bindings: dict | str | Path | None = Non
     old = _read_lock(lock_path)
     if old is None:
         raise SyncError(f"no lock file {lock_path}: run prisma-case resolve first")
-    doc, binds = _resolve_inputs(case, bindings)
+    doc = _read_case(case)
+    binds = _read_bindings(bindings)
     _, lock = resolve_document(getattr(api, "v2", api), doc, binds)
     return _lock_diff(old, lock)
 
@@ -659,7 +666,7 @@ def load_resolved(case: str | Path, out: str | Path | None = None) -> dict:
         SyncError: the case or the lock file cannot be read, or the lock file and the resolved
             file are missing or not in step with the case.
     """
-    doc, _ = _resolve_inputs(case, None)
+    doc = _read_case(case)
     if not _has_reference({k: v for k, v in doc.items() if k != "study"}):
         return doc
     resolved_path, lock_path = _resolve_paths(case, out)
@@ -738,31 +745,29 @@ class _LazyApi:
 
 # prisma-case resolve: write the two files, or list the changes (--check, or a cloud change that stops it)
 def _resolve_cli(api, args) -> int:
-    changes = None
     try:
         if args.check:
             changes = lock_changes(api, args.case, args.binding, args.out)
         else:
             lock = resolve(api, args.case, args.binding, args.out, args.upgrade)
+            resolved_path, lock_path = _resolve_paths(args.case, args.out)
+            report = {"done": "resolved", "resolved": str(resolved_path), "lock": str(lock_path),
+                      "references": len(lock["references"])}
+            if args.json:
+                print(json.dumps(report, indent=2))
+            else:
+                print(f"resolved: {resolved_path}\nlock: {lock_path}\n  references: {report['references']}")
+            return 0
     except LockChanged as exc:
         print(exc, file=sys.stderr)
         changes = exc.changes
-    if changes is not None:
-        if args.json:
-            print(json.dumps(changes, indent=2))
-        else:
-            for c in changes:
-                print(_change_text(c))
-            print(f"{len(changes)} change(s) against the lock" if changes else "in step with the lock")
-        return 1 if changes else 0
-    resolved_path, lock_path = _resolve_paths(args.case, args.out)
-    report = {"done": "resolved", "resolved": str(resolved_path), "lock": str(lock_path),
-              "references": len(lock["references"])}
     if args.json:
-        print(json.dumps(report, indent=2))
+        print(json.dumps(changes, indent=2))
     else:
-        print(f"resolved: {resolved_path}\nlock: {lock_path}\n  references: {report['references']}")
-    return 0
+        for c in changes:
+            print(_change_text(c))
+        print(f"{len(changes)} change(s) against the lock" if changes else "in step with the lock")
+    return 1 if changes else 0
 
 
 def main(argv: list[str] | None = None, tool: str = "prisma_api", tool_version: str | None = None) -> int:
