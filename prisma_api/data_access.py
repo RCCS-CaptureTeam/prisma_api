@@ -11,7 +11,7 @@ case and writes a lock that names the rows each value came from.
 Terms:
     address: ``<block path>#<item>``, or ``<block path>#<group>#<item>`` when the item name occurs
         in more than one group of the block; a block address has no ``#``.
-    filter: one name of ``FILTERS``; a query parameter, a row field, or both, per view.
+    filter: one name of ``FILTERS``; a row field, and on some views also a query parameter.
     value row: ``key``, ``value``, ``unit``, the row fields the mapping gives, ``endpoint``,
         ``field``, ``table`` and ``hash`` (``sha256:<hex>`` of the canonical JSON of the record),
         and, when a unit is asked for, ``conversion`` (``from``, ``to``, ``scale``, ``offset``).
@@ -37,9 +37,8 @@ from prisma_api import units
 from prisma_api.ontology import OntologyError, _yaml, canonical_json, name_of, sha256_of
 
 __all__ = [
-    "FILTERS", "STUDY_FILTERS", "Address", "DataAccessError", "Resolved", "address_of",
-    "content_hash", "json_key", "list_values", "parse_address", "request", "resolve",
-    "resolve_document", "validate_mappings",
+    "FILTERS", "STUDY_FILTERS", "DataAccessError", "Resolved", "content_hash", "json_key",
+    "list_values", "resolve", "resolve_document", "validate_mappings",
 ]
 
 FILTERS = ("material", "species", "origin", "quantity", "energy_kind", "location", "price_year",
@@ -47,7 +46,7 @@ FILTERS = ("material", "species", "origin", "quantity", "energy_kind", "location
 STUDY_FILTERS = ("location", "assessment_year", "scenario_label", "price_year", "currency")
 
 FOLDER = Path(__file__).parent / "mappings"
-_READ_KEYS = ("path", "page", "results", "table", "filters", "row", "spell", "fixed", "names")
+_READ_KEYS = ("path", "page", "results", "table", "filters", "row", "spell", "fixed")
 _ROW_FILTERS = tuple(f for f in FILTERS if f != "endpoint")
 _REFERENCE_KEYS = ("$data", "$request", "unit", "override", "binding", "name")
 _PICK = re.compile(r": pick (one|any)$")
@@ -154,60 +153,25 @@ def _short(lookup: dict, block: str, group: str, item: str) -> str:
     return f"{block}#{item}" if len(lookup.get(block, {}).get(item, ())) <= 1 else f"{block}#{group}#{item}"
 
 
-def address_of(block: str, group: str, item: str) -> str:
-    """Address text of an ontology item.
-
-    Args:
-        block: block path, such as ``/material/property/pure``.
-        group: group of the item in the block.
-        item: item name.
-
-    Returns:
-        ``<block>#<item>`` when the name is unique in the block, else ``<block>#<group>#<item>``.
-    """
-    return _short(mappings().lookup, block, group, item)
-
-
-def parse_address(text: str) -> Address:
-    """Parse an item or block address against ``items.csv``.
-
-    Args:
-        text: ``<block path>``, ``<block path>#<item>`` or ``<block path>#<group>#<item>``; the
-            item is its name, the name with ``_`` for each space, or its ``key_alias``.
-
-    Returns:
-        ``Address(block, group, item)`` with the item name of ``items.csv``; group and item are
-        None for a block.
-
-    Raises:
-        DataAccessError: the block or the item is not in ``items.csv``, or the item name occurs in
-            more than one group of the block (the message lists the groups).
-    """
-    return _parse_in(mappings(), text)
-
-
-# address parsed against given mappings
+# address parsed against given mappings: <block>, <block>#<item> or <block>#<group>#<item>; the item
+# is its name, the name with "_" for each space, or its key_alias
 def _parse_in(m: _Maps, text: str) -> Address:
     if not isinstance(text, str) or not text.startswith("/"):
         raise DataAccessError(f"address {text!r} does not start with a block path")
-    parts = text.split("#")
-    block = parts[0]
+    block, *rest = text.split("#")
     if block not in m.lookup:
         raise DataAccessError(f"address {text!r}: block path {block!r} is not in items.csv")
-    if len(parts) == 1:
+    if not rest:
         return Address(block, None, None)
-    if len(parts) > 3:
+    if len(rest) > 2:
         raise DataAccessError(f"address {text!r} has more than two '#'")
-    hits = m.lookup[block].get(parts[-1], set())
-    if len(parts) == 3:
-        hits = {h for h in hits if h[0] == parts[1]}
+    hits = {h for h in m.lookup[block].get(rest[-1], ()) if len(rest) == 1 or h[0] == rest[0]}
     if not hits:
-        raise DataAccessError(f"address {text!r}: item {parts[-1]!r} is not in block {block!r}"
-                              + (f" group {parts[1]!r}" if len(parts) == 3 else ""))
+        raise DataAccessError(f"address {text!r}: item {rest[-1]!r} is not in block {block!r}"
+                              + (f" group {rest[0]!r}" if len(rest) == 2 else ""))
     if len(hits) > 1:
-        groups = ", ".join(sorted(g for g, _ in hits))
-        raise DataAccessError(f"address {text!r} is ambiguous: item {parts[-1]!r} occurs in groups {groups}; "
-                              f"write <block>#<group>#<item>")
+        raise DataAccessError(f"address {text!r} is ambiguous: item {rest[-1]!r} occurs in groups "
+                              f"{', '.join(sorted(g for g, _ in hits))}; write <block>#<group>#<item>")
     (group, item), = hits
     return Address(block, group, item)
 
@@ -263,7 +227,7 @@ def validate_mappings() -> dict:
         if not isinstance(r.get("path"), str):
             bad.append(f"{where}: read has no path")
         bad += [f"{where}: read key {k!r} is not one of {', '.join(_READ_KEYS)}" for k in r if k not in _READ_KEYS]
-        parts = ("page", "filters", "row", "spell", "fixed", "names")
+        parts = ("page", "filters", "row", "spell", "fixed")
         for part in parts:
             if part in r and not isinstance(r[part], dict):
                 bad.append(f"{where}: read.{part} is not a mapping")
@@ -299,15 +263,6 @@ def validate_mappings() -> dict:
                 bad.append(f"{where}: read.spell {k!r} is not a mapping")
             elif len({json.dumps(c, sort_keys=True) for c in spelled.values()}) != len(spelled):
                 bad.append(f"{where}: read.spell {k!r}: two values have the same cloud spelling")
-        if sub["names"] and "quantity" not in sub["row"]:
-            bad.append(f"{where}: read.names needs read.row.quantity")
-        if sub["names"] and _value_field(v) is None:
-            bad.append(f"{where}: read.names needs a field with unit_field or a field named 'value'")
-        for name, addr in sub["names"].items():
-            try:
-                _canon_in(m, addr)
-            except DataAccessError as exc:
-                bad.append(f"{where}: read.names {name!r}: {exc}")
         for f, _ in v.fields:
             if "unit" in f:
                 try:
@@ -396,12 +351,6 @@ def _records(v2, read: dict, params: dict) -> list:
         offset, prev = offset + len(recs), recs
 
 
-# the field that holds the value of a name/value table
-def _value_field(v: _View) -> dict | None:
-    return next((f for f, _ in v.fields if "unit_field" in f),
-                next((f for f, _ in v.fields if f.get("field") == "value"), None))
-
-
 # one value row
 def _value_row(v: _View, key: str, field: dict, record: dict, base: dict, value: Any) -> dict:
     unit = field.get("unit")
@@ -420,40 +369,27 @@ def _query(v2, key: str, hard: dict, soft: dict) -> list[tuple[dict, set]]:
     candidates, why = [], []
     for v in m.views:
         direct = [f for f, a in v.fields if a == key]
-        named = []
-        if v.read is not None:
-            for name, addr in (v.read.get("names") or {}).items():
-                try:
-                    if _canon_in(m, addr) == key:
-                        named.append(name)
-                except DataAccessError:
-                    continue
-        if not direct and not named:
+        if not direct:
             continue
         if v.read is None:
             why.append(f"{v.endpoint} ({v.file}): no read mapping")
         elif endpoint is not None and v.endpoint != endpoint:
             why.append(f"{v.endpoint}: left out by endpoint={endpoint!r}")
         else:
-            candidates.append((v, direct, named))
+            candidates.append((v, direct))
     if not candidates:
         raise DataAccessError(f"no readable endpoint maps {key}"
                               + (": " + "; ".join(why) if why else ": no mapping file maps the item"))
     out = []
-    for v, direct, named in candidates:
+    for v, direct in candidates:
         read, rows_known, query_known = v.read, _row_names(v.read), v.read.get("filters") or {}
-        if any(n not in query_known and n not in rows_known for n in hard):
+        if any(n not in rows_known for n in hard):  # validate_mappings: every query filter is a row field
             continue
-        if any(isinstance(val, dict) and n not in rows_known for n, val in hard.items()):
-            continue
-        used_soft = {n: val for n, val in soft.items()
-                     if n in rows_known or (n in query_known and not isinstance(val, dict))}
+        used_soft = {n: val for n, val in soft.items() if n in rows_known}
         want = {**hard, **used_soft}
         spell = read.get("spell") or {}
         params = {query_known[n]: (spell.get(n) or {}).get(val, val)
                   for n, val in want.items() if n in query_known and not isinstance(val, dict)}
-        value_field = _value_field(v) if named else None
-        qfield = (read.get("row") or {}).get("quantity")
         for record in _records(v2, read, params):
             if not isinstance(record, dict):
                 raise DataAccessError(f"GET {read['path']}: a record is not an object")
@@ -464,11 +400,6 @@ def _query(v2, key: str, hard: dict, soft: dict) -> list[tuple[dict, set]]:
                 val = _field(record, f["field"])
                 if val is not _MISSING and val is not None:
                     out.append((_value_row(v, key, f, record, base, val), set(used_soft)))
-            if value_field is not None and qfield is not None:
-                qname = _field(record, qfield if isinstance(qfield, str) else qfield["field"])
-                val = _field(record, value_field["field"])
-                if qname in named and val is not _MISSING and val is not None:
-                    out.append((_value_row(v, key, value_field, record, base, val), set(used_soft)))
     return out
 
 
@@ -561,25 +492,8 @@ def _take(obj: Any, pointer: str) -> Any:
     return obj
 
 
-def request(v2, spec: dict) -> dict:
-    """One cloud request of a ``$request`` reference and the value it takes.
-
-    Args:
-        v2: ``PrismaAPIv2`` object; only its ``get`` is called.
-        spec: ``{"get": <path>, "params": {...}, "take": <JSON pointer (RFC 6901) that starts
-            with "/", into the response>, "unit": <unit>}`` with an optional
-            ``"key": <item address>``; the unit is stated, not converted.
-
-    Returns:
-        ``{"request", "value", "unit", "key", "hash"}``; ``hash`` is the ``content_hash`` of the
-        response.
-
-    Raises:
-        DataAccessError: ``spec`` is not an object, ``get``, ``take`` or ``unit`` is missing or
-            not a text, ``get`` does not start with ``/``, ``key`` is not an item address,
-            ``take`` is not a JSON pointer, or the response does not hold it.
-        requests.HTTPError: the server answers with an error status.
-    """
+# row {"request", "value", "unit", "key", "hash"} of one $request spec; the unit is stated, not converted
+def _request(v2, spec: dict) -> dict:
     if not isinstance(spec, dict):
         raise DataAccessError(f"$request {spec!r} is not an object")
     missing = [k for k in ("get", "take", "unit") if not isinstance(spec.get(k), str)
@@ -646,8 +560,10 @@ def resolve(v2, reference: dict, study: dict | None = None, binding: dict | None
             ``$request`` reference; an address is not in ``items.csv``; ``name`` and
             ``material`` differ; ``override`` or ``binding`` is on an item address, or
             ``override`` is not an object; a block has no binding, or a binding entry is
-            malformed or outside the block; a ``$request`` fails as in ``request``; or a value
-            has zero or more than one row.
+            malformed or outside the block; in a ``$request``, ``get``, ``take`` or ``unit`` is
+            missing or not a text, ``get`` does not start with ``/``, ``key`` is not an item
+            address, ``take`` is not a JSON pointer, or the response does not hold it; or a
+            value has zero or more than one row.
         requests.HTTPError: the server answers with an error status.
     """
     ref = reference
@@ -661,19 +577,20 @@ def resolve(v2, reference: dict, study: dict | None = None, binding: dict | None
     if "$request" in ref:
         if len(ref) > 1:
             raise DataAccessError(f"reference {reference!r}: a $request reference holds no other key")
-        row = request(v2, ref["$request"])
+        row = _request(v2, ref["$request"])
         return Resolved(row["value"], [row])
     given = {n: (v, "reference") for n, v in ref.items() if n in FILTERS}
     if "name" in ref:
         if "material" in ref and ref["material"] != ref["name"]:
             raise DataAccessError(f"reference {reference!r}: name and material differ")
         given["material"] = (ref["name"], "reference")
-    addr = parse_address(ref["$data"])
+    m = mappings()
+    addr = _parse_in(m, ref["$data"])
     if addr.item is not None:
         extra = [k for k in ("override", "binding") if k in ref]
         if extra:
             raise DataAccessError(f"reference {reference!r}: {', '.join(extra)} is for a block, not an item")
-        value, row = _one(v2, address_of(*addr), ref.get("unit"), given, study)
+        value, row = _one(v2, _short(m.lookup, *addr), ref.get("unit"), given, study)
         return Resolved(value, [row])
     if not isinstance(binding, dict):
         raise DataAccessError(f"block reference {ref['$data']!r} has no binding: a block needs "
@@ -686,11 +603,11 @@ def resolve(v2, reference: dict, study: dict | None = None, binding: dict | None
         if field in override:
             continue
         entry = _entry(field, entry)
-        a = parse_address(entry["key"])
+        a = _parse_in(m, entry["key"])
         if a.item is None or not (a.block == addr.block or a.block.startswith(addr.block.rstrip("/") + "/")):
             raise DataAccessError(f"binding entry {field!r}: {entry['key']!r} is not an item of block {addr.block!r}")
         mine = {**given, **{n: (v, "binding") for n, v in entry.items() if n in FILTERS}}
-        value[field], row = _one(v2, address_of(*a), entry.get("unit", ref.get("unit")), mine, study)
+        value[field], row = _one(v2, _short(m.lookup, *a), entry.get("unit", ref.get("unit")), mine, study)
         rows.append({**row, "model_field": field})
     for field, v in override.items():
         value[field] = v

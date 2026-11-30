@@ -417,13 +417,17 @@ def ref_case(tmp_path):
 def cli_api(api, monkeypatch):
     class Api:
         v2 = api
-    monkeypatch.setattr("prisma_api.init", lambda local_dev=False: Api)
+
+    def init(local_dev=False):
+        print("prisma_api: connected to PRODUCTION API")
+        return Api
+    monkeypatch.setattr("prisma_api.init", init)
 
 
-def add_cloud(density=1.2, cepci=800.0):
+def add_cloud(density=1.2, cepci=800.0, **row):
     resp_lib.add(resp_lib.GET, f"{API}/cost-indices/", json={"results": [{"year": 2024, "CEPCI": cepci}]},
                  match=[resp_lib.matchers.query_param_matcher({"year": "2024"})])
-    resp_lib.add(resp_lib.GET, f"{API}/carbon-zeopp/", json={"results": [{"id": 1, "mof": "LAGNAK", "Density_g_per_cm3": density}]},
+    resp_lib.add(resp_lib.GET, f"{API}/carbon-zeopp/", json={"results": [{"id": 1, "mof": "LAGNAK", "Density_g_per_cm3": density, **row}]},
                  match=[resp_lib.matchers.query_param_matcher({"mof": "LAGNAK"})])
     resp_lib.add(resp_lib.GET, f"{API}/table-timestamps/", json={"timestamps": {"Carbon_ZeoPP": "2026-11-01T10:00:00Z"}})
 
@@ -494,16 +498,10 @@ def test_lock_changes_lists_a_row_change_with_the_same_value(ref_maps, ref_case,
     add_cloud()
     cs.resolve(api, ref_case, binding)
     resp_lib.reset()
-    resp_lib.add(resp_lib.GET, f"{API}/cost-indices/", json={"results": [{"year": 2024, "CEPCI": 800.0}]})
-    resp_lib.add(resp_lib.GET, f"{API}/carbon-zeopp/",
-                 json={"results": [{"id": 1, "mof": "LAGNAK", "Density_g_per_cm3": 1.2, "Round": 2}]})
-    resp_lib.add(resp_lib.GET, f"{API}/table-timestamps/", json={"timestamps": {"Carbon_ZeoPP": "2026-11-01T10:00:00Z"}})
-    changes = cs.lock_changes(api, ref_case, binding)
-    assert [c["path"] for c in changes] == ["/graph/nodes/1/config/rho", "/graph/nodes/1/config/sorbent"]
-    assert changes[0]["was"]["value"] == changes[0]["now"]["value"] == 1.2
-    assert changes[0]["was"]["hashes"] != changes[0]["now"]["hashes"]
+    add_cloud(Round=2)
     assert cs.main(["resolve", str(ref_case), "--binding", str(binding), "--check"]) == 1
-    assert "/graph/nodes/1/config/rho: 1.2 -> 1.2 (rows changed)" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "/graph/nodes/1/config/rho: 1.2 -> 1.2 (rows changed)" in out and "/graph/nodes/1/config/sorbent: " in out
 
 
 @resp_lib.activate
@@ -651,17 +649,9 @@ def test_a_study_filter_change_has_the_cause_case(ref_maps, api, tmp_path):
 
 
 @resp_lib.activate
-def test_cli_resolve_connects_only_to_send_a_request(ref_maps, ref_case, api, monkeypatch, capsys):
-    class Api:
-        v2 = api
-
-    def init(local_dev=False):
-        print("prisma_api: connected to PRODUCTION API")
-        return Api
-
+def test_cli_resolve_connects_only_to_send_a_request(ref_maps, ref_case, cli_api, monkeypatch, capsys):
     def no_init(local_dev=False):
         raise AssertionError("an in-step resolve connected")
-    monkeypatch.setattr("prisma_api.init", init)
     binding = str(ref_case.with_name("bindings.yaml"))
     add_cloud()
     assert cs.main(["resolve", str(ref_case), "--binding", binding, "--json"]) == 0

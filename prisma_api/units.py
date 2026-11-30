@@ -64,28 +64,16 @@ _PLAIN = {
     "tonne": (F(1000), _KG),
 }
 _PLAIN.update(dict.fromkeys(("yr", "y", "a"), (F(8760 * 3600), _S)))
+# Corner: a closed symbol table, no general unit library; a unit outside it raises. A currency
+# is any 3 capital letters, not checked against the ISO 4217 list.
+_SYMBOLS = {p + s: (ps * sc, d) for p, ps in _PREFIXES.items()
+            for s, (sc, d) in _PREFIXABLE.items()} | _PREFIXABLE | _PLAIN
 _CELSIUS = ("degC", "°C")
 # one operator or bracket, or one symbol with its exponent, after any spaces
 _TOKEN = re.compile(r"\s*(?:(?P<op>[*·./()])"
                     r"|(?P<sym>[A-Za-zµ%]+|\d+)(?P<pow>\^|\*\*)?(?P<exp>-?\d+)?)")
 _TOKENS = re.compile(f"(?:{_TOKEN.pattern})*")
 _CURRENCY = re.compile(r"[A-Z]{3}")
-
-
-# scale and dimension of one symbol
-def _symbol(sym: str, text: str) -> tuple[F, dict]:
-    # Corner: a closed symbol table, no general unit library; a unit outside it raises. A currency
-    # is any 3 capital letters, not checked against the ISO 4217 list.
-    if sym in _PLAIN:
-        return _PLAIN[sym]
-    if sym in _PREFIXABLE:
-        return _PREFIXABLE[sym]
-    if sym[0] in _PREFIXES and sym[1:] in _PREFIXABLE:
-        scale, dim = _PREFIXABLE[sym[1:]]
-        return _PREFIXES[sym[0]] * scale, dim
-    if _CURRENCY.fullmatch(sym):
-        return F(1), {sym: 1}
-    raise UnitError(f"unit {text!r}: symbol {sym!r} is not known")
 
 
 # product of two (scale, dimension) pairs, the second raised to power n
@@ -119,14 +107,12 @@ def _parse(unit: str) -> tuple[F, F, dict]:
             frames.append([(F(1), {}), 1])
             expect = True
             continue
-        if op and expect:
-            raise err(f"expected a symbol, found {op!r}")
-        if sym and sym.isdigit() and sym != "1":
-            raise err(f"expected a symbol, found {sym!r}")
+        if (op and expect) or (sym and sym.isdigit() and sym != "1"):
+            raise err(f"expected a symbol, found {op or sym!r}")
         if op == ")":
             if len(frames) == 1:
                 raise err(f"unexpected {op!r}")
-            base = frames.pop()[0]
+            base, n = frames.pop()[0], 1
         elif op:
             frames[-1][1] = -1 if op == "/" else 1
             expect = True
@@ -134,9 +120,11 @@ def _parse(unit: str) -> tuple[F, F, dict]:
         elif m["pow"] and m["exp"] is None:
             raise err("an exponent is not an integer")
         else:
-            base = _mul((F(1), {}), _symbol(sym, text), int(m["exp"] or 1))
-        frames[-1][0] = _mul(frames[-1][0], base, frames[-1][1])
-        frames[-1][1] = 1
+            n = int(m["exp"] or 1)
+            base = _SYMBOLS.get(sym) or (_CURRENCY.fullmatch(sym) and (F(1), {sym: 1}))
+            if not base:
+                raise err(f"symbol {sym!r} is not known")
+        frames[-1] = [_mul(frames[-1][0], base, n * frames[-1][1]), 1]
         expect = False
     if expect:
         raise err("expected a symbol, found 'the end'")

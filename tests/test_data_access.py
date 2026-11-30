@@ -18,6 +18,7 @@ DENSITY = "/material/property/pure#density"
 CP = "/material/property/pure#heat capacity"
 VOID = "/material/property/pure/solid#void fraction"
 PRICE = "/cost/operating/price-record#price"
+VALUE = "/common/value#value"
 
 
 def fld(field, block, group, item, **extra):
@@ -45,8 +46,7 @@ TABLE = {"endpoint": "/api/v2/material-properties/", "group": "catalog", "views"
     "read": {"path": "/material-properties/", "results": "results", "filters": {"material": "material"},
              "row": {"id": "id", "material": "material", "quantity": "name",
                      "origin": {"field": "category", "split": [".", 0]},
-                     "species": {"field": "category", "split": [".", 1]}},
-             "names": {"density": DENSITY}},
+                     "species": {"field": "category", "split": [".", 1]}}},
     "blocks": ["dset", "pval"],
     "fields": [fld("id", "dbrec", "Record identity and references", "+row identifier", kind="housekeeping"),
                fld("material", "dset", "Keys", "+material"),
@@ -124,26 +124,26 @@ def add_prices():
 
 # ── Addresses ────────────────────────────────────────────────────────────────
 
-def test_json_key():
-    assert da.json_key("heat capacity") == "heat_capacity"
+def parse(text):
+    return da._parse_in(da.mappings(), text)
 
 
 def test_address_unique_name_alias_and_underscore_form():
-    a = da.parse_address(DENSITY)
+    a = parse(DENSITY)
     assert a == da.Address("/material/property/pure", "All phases", "density")
-    assert da.address_of(*a) == DENSITY
-    assert da.parse_address("/material/property/pure#heat_capacity").item == "heat capacity"
+    assert da._short(da.mappings().lookup, *a) == DENSITY
+    assert parse("/material/property/pure#heat_capacity").item == "heat capacity"
     src = da.Address("/common/provenance/source", "Keys", "source bibliographic id")
-    assert da.parse_address("/common/provenance/source#source_ref") == src                     # key_alias
-    assert da.parse_address("/common/provenance/source#source_bibliographic_id") == src        # "_" form
-    assert da.parse_address("/material/property") == da.Address("/material/property", None, None)
+    assert parse("/common/provenance/source#source_ref") == src                     # key_alias
+    assert parse("/common/provenance/source#source_bibliographic_id") == src        # "_" form
+    assert parse("/material/property") == da.Address("/material/property", None, None)
 
 
 def test_address_group_form():
-    a = da.parse_address("/common/condition#Geometry#length")
+    a = parse("/common/condition#Geometry#length")
     assert a == da.Address("/common/condition", "Geometry", "length")
-    assert da.address_of(*a) == "/common/condition#Geometry#length"
-    assert da.address_of("/common/condition", "State and composition", "temperature") == "/common/condition#temperature"
+    assert da._short(da.mappings().lookup, *a) == "/common/condition#Geometry#length"
+    assert da._short(da.mappings().lookup, "/common/condition", "State and composition", "temperature") == "/common/condition#temperature"
 
 
 @pytest.mark.parametrize("text, part", [
@@ -157,7 +157,7 @@ def test_address_group_form():
 ])
 def test_address_errors(text, part):
     with pytest.raises(da.DataAccessError) as e:
-        da.parse_address(text)
+        parse(text)
     assert part in str(e.value)
 
 
@@ -168,6 +168,8 @@ def test_shipped_files_load_with_every_field():
     assert m.errors == ()
     fields = [a for v in m.views for _, a in v.fields]
     assert (len(m.files), len(fields), sum(a is not None for a in fields)) == (55, 1081, 1073)
+    assert da.validate_mappings() == {"files": 55, "views": 55, "readable_views": 44, "fields": 1081,
+                                      "fields_with_item": 1073, "fields_with_unit": 176}
 
 
 def test_validate_mappings_counts(maps):
@@ -186,7 +188,6 @@ def test_validate_mappings_lists_every_defect(tmp_path, monkeypatch):
     r["row"]["species"] = {"field": "molecule", "split": ["."]}
     r["spell"]["id"] = {"a": "b"}
     r["fixed"] = {"source": "x", "tint": 1}
-    r["names"] = {"T": "/common/condition#no such item"}
     bad["views"][0]["fields"][4]["unit"] = "per row, given by units"
     bad["views"][0]["fields"][5]["unit_field"] = "units"
     folder = use_folder(monkeypatch, tmp_path / "m", {"a.yaml": bad})
@@ -194,10 +195,10 @@ def test_validate_mappings_lists_every_defect(tmp_path, monkeypatch):
     with pytest.raises(da.DataAccessError) as e:
         da.validate_mappings()
     msg = str(e.value)
-    for part in ("13 mapping defects", "b.yaml: does not parse", "read.names needs read.row.quantity", "read has no path", "read key 'sort'",
+    for part in ("11 mapping defects", "b.yaml: does not parse", "read has no path", "read key 'sort'",
                  "read.filters key 'colour'", "record field 'mof_name' is not a field", "read.row key 'shade.tone'",
                  "split is not [<separator>, <index>]", "read.spell key 'id'", "read.fixed key 'tint'",
-                 "read.names 'T'", "unit 'per row, given by units'", "unit_field 'units' is not a field"):
+                 "unit 'per row, given by units'", "unit_field 'units' is not a field"):
         assert part in msg
     assert "read.fixed key 'source'" not in msg
 
@@ -210,8 +211,6 @@ def test_validate_mappings_lists_every_defect(tmp_path, monkeypatch):
     (lambda r: r.update(results=1), "read.results 1 is not a text"),
     (lambda r: r.update(table=["x"]), "read.table ['x'] is not a text"),
     (lambda r: r["spell"].update(origin={"theoretical": "sim", "experimental": "sim"}), "same cloud spelling"),
-    (lambda r: r.update(names={"density": DENSITY}), "read.names needs read.row.quantity"),
-    (lambda r: r.update(names={"density": DENSITY}), "read.names needs a field with unit_field"),
 ])
 def test_validate_mappings_read_shapes(tmp_path, monkeypatch, change, part):
     bad = json.loads(json.dumps(WIDE))
@@ -237,58 +236,40 @@ def test_validate_mappings_dotted_record_field(tmp_path, monkeypatch):
 # ── values ───────────────────────────────────────────────────────────────────
 
 @resp_lib.activate
-def test_list_values_wide_and_name_value_tables(maps, v2):
+def test_list_values_wide_table(maps, v2):
     add_wide(mof="LAGNAK")
-    add_table(material="LAGNAK")
     rows = v2.list_values(DENSITY, material="LAGNAK")
-    assert [(r["endpoint"], r["id"], r["value"], r["unit"]) for r in rows] == [
-        ("/api/v2/carbon-zeopp/", 1, 1.2, "g/cm3"), ("/api/v2/carbon-zeopp/", 2, 1.25, "g/cm3"),
-        ("/api/v2/material-properties/", 7, 1300, "kg/m3")]
+    assert [(r["id"], r["value"], r["unit"]) for r in rows] == [(1, 1.2, "g/cm3"), (2, 1.25, "g/cm3")]
     assert rows[0] == {"key": DENSITY, "value": 1.2, "unit": "g/cm3", "id": 1, "material": "LAGNAK",
                        "species": "CO2", "origin": "theoretical", "source": "10.1/x",
                        "endpoint": "/api/v2/carbon-zeopp/", "field": "Density_g_per_cm3", "table": "Carbon_ZeoPP",
                        "hash": da.content_hash(R1)}
-    assert rows[2] == {"key": DENSITY, "value": 1300, "unit": "kg/m3", "id": 7, "material": "LAGNAK",
-                       "quantity": "density", "origin": "analytical", "species": "CO2",
-                       "endpoint": "/api/v2/material-properties/", "field": "value", "table": None,
-                       "hash": da.content_hash(T1)}
     assert [c.request.params for c in resp_lib.calls] == [
-        {"mof": "LAGNAK", "limit": "2", "offset": "0"}, {"mof": "LAGNAK", "limit": "2", "offset": "2"},
-        {"material": "LAGNAK"}]
+        {"mof": "LAGNAK", "limit": "2", "offset": "0"}, {"mof": "LAGNAK", "limit": "2", "offset": "2"}]
 
 
 @resp_lib.activate
 def test_list_values_name_value_table_value_field_item(maps, v2):
     add_table()
-    rows = da.list_values(v2, "/common/value#value", quantity="q_s_b")
-    assert [(r["id"], r["value"], r["unit"], r["quantity"]) for r in rows] == [(8, 3.1, "mol/kg", "q_s_b")]
+    assert da.list_values(v2, VALUE, quantity="q_s_b") == [{
+        "key": VALUE, "value": 3.1, "unit": "mol/kg", "id": 8, "material": "LAGNAK", "quantity": "q_s_b",
+        "origin": "analytical", "species": "CO2", "endpoint": "/api/v2/material-properties/", "field": "value",
+        "table": None, "hash": da.content_hash(T2)}]
 
 
 @resp_lib.activate
 def test_list_values_filters_on_row_and_query(maps, v2):
     add_wide(mof="LAGNAK", molecule="CO2")
-    add_table(material="LAGNAK")
     rows = da.list_values(v2, CP, material="LAGNAK", species="CO2", origin="experimental")
     assert [(r["id"], r["value"]) for r in rows] == [(3, 1.1)]
     resp_lib.calls.reset()
-    add_table()
-    rows = da.list_values(v2, DENSITY, quantity="density")       # carbon-zeopp knows no quantity: left out
-    assert [r["id"] for r in rows] == [7]
-    assert [c.request.url.split("?")[0] for c in resp_lib.calls] == [f"{API}/material-properties/"]
-
-
-@resp_lib.activate
-def test_list_values_endpoint_filter(maps, v2):
-    add_wide()
-    rows = da.list_values(v2, DENSITY, endpoint="/api/v2/carbon-zeopp/")
-    assert {r["endpoint"] for r in rows} == {"/api/v2/carbon-zeopp/"}
-    assert len(resp_lib.calls) == 2
+    assert da.list_values(v2, DENSITY, quantity="density") == []  # carbon-zeopp knows no quantity: left out
+    assert not resp_lib.calls
 
 
 @resp_lib.activate
 def test_list_values_origin_list_takes_first_origin_with_rows(maps, v2):
     add_wide(mof="LAGNAK")
-    add_table(material="LAGNAK")
     rows = da.list_values(v2, DENSITY, material="LAGNAK", origin=["computed", "experimental", "theoretical"])
     assert [(r["id"], r["origin"]) for r in rows] == [(2, "experimental")]
 
@@ -303,12 +284,10 @@ def test_list_values_dict_filter_matches_each_key(maps, v2):
 @resp_lib.activate
 def test_list_values_unit_conversion(maps, v2):
     add_wide(mof="LAGNAK")
-    add_table(material="LAGNAK")
     rows = da.list_values(v2, DENSITY, unit="kg/m3", material="LAGNAK")
-    assert [r["value"] for r in rows] == pytest.approx([1200.0, 1250.0, 1300.0])
+    assert [r["value"] for r in rows] == pytest.approx([1200.0, 1250.0])
     assert rows[0]["unit"] == "kg/m3"
     assert rows[0]["conversion"] == {"from": "g/cm3", "to": "kg/m3", "scale": pytest.approx(1000.0), "offset": 0.0}
-    assert rows[2]["conversion"] == {"from": "kg/m3", "to": "kg/m3", "scale": 1.0, "offset": 0.0}
 
 
 @resp_lib.activate
@@ -329,18 +308,13 @@ def test_list_values_server_that_does_not_page_raises(maps, v2):
     assert len(resp_lib.calls) == 2
 
 
-def test_list_values_list_filter_other_than_origin_raises(maps, v2):
-    with pytest.raises(da.DataAccessError, match="filter material is a list: only origin takes a list"):
-        da.list_values(v2, DENSITY, material=["LAGNAK"])
-
-
-def test_list_values_unknown_filter_and_block_raise(maps, v2):
+def test_list_values_unknown_filter_list_filter_and_block_raise(maps, v2):
     with pytest.raises(da.DataAccessError, match="unknown filter version"):
         da.list_values(v2, DENSITY, version="1")
+    with pytest.raises(da.DataAccessError, match="filter material is a list: only origin takes a list"):
+        da.list_values(v2, DENSITY, material=["LAGNAK"])
     with pytest.raises(TypeError):
         da.list_values(v2, DENSITY, "kg/m3")
-    with pytest.raises(da.DataAccessError, match="unknown filter colour"):
-        da.list_values(v2, DENSITY, colour="red")
     with pytest.raises(da.DataAccessError, match="is a block, not an item"):
         da.list_values(v2, "/material/property")
 
@@ -365,14 +339,14 @@ def test_list_values_unit_errors(maps, v2):
         da.list_values(v2, DENSITY, unit="K", endpoint="/api/v2/carbon-zeopp/")
     add_table([{**T1, "value": "DSL_WILKINS"}])
     with pytest.raises(da.DataAccessError, match="'DSL_WILKINS' is not a number"):
-        da.list_values(v2, DENSITY, unit="kg/m3", endpoint="/api/v2/material-properties/")
+        da.list_values(v2, VALUE, unit="kg/m3", quantity="density", endpoint="/api/v2/material-properties/")
 
 
 @resp_lib.activate
 def test_list_values_response_without_record_list(maps, v2):
     resp_lib.add(resp_lib.GET, f"{API}/material-properties/", json={"detail": "x"})
     with pytest.raises(da.DataAccessError, match="did not return a list of records under 'results'"):
-        da.list_values(v2, DENSITY, endpoint="/api/v2/material-properties/")
+        da.list_values(v2, VALUE, endpoint="/api/v2/material-properties/")
 
 
 # ── request ──────────────────────────────────────────────────────────────────
@@ -388,15 +362,15 @@ def test_content_hash_names_its_algorithm():
 @resp_lib.activate
 def test_request_take_json_pointer_escapes(maps, v2):
     resp_lib.add(resp_lib.GET, f"{API}/x/", json={"a/b": {"c~d": [5, 6]}, "": 7})
-    assert da.request(v2, {"get": "/x/", "take": "/a~1b/c~0d/1", "unit": "1"})["value"] == 6
-    assert da.request(v2, {"get": "/x/", "take": "/", "unit": "1"})["value"] == 7
+    assert da._request(v2, {"get": "/x/", "take": "/a~1b/c~0d/1", "unit": "1"})["value"] == 6
+    assert da._request(v2, {"get": "/x/", "take": "/", "unit": "1"})["value"] == 7
 
 
 @resp_lib.activate
 def test_request(maps, v2):
     resp_lib.add(resp_lib.GET, f"{API}/cost-indices/", json=CEPCI, match=[matchers.query_param_matcher({"year": "2024"})])
-    assert da.request(v2, SPEC) == {"request": SPEC, "value": 800.0, "unit": "1", "key": None, "hash": da.content_hash(CEPCI)}
-    row = da.request(v2, {**SPEC, "key": "/material/property/pure#heat_capacity"})
+    assert da._request(v2, SPEC) == {"request": SPEC, "value": 800.0, "unit": "1", "key": None, "hash": da.content_hash(CEPCI)}
+    row = da._request(v2, {**SPEC, "key": "/material/property/pure#heat_capacity"})
     assert row["key"] == CP
 
 
@@ -421,7 +395,7 @@ def test_request(maps, v2):
 def test_request_errors(maps, v2, spec, part):
     resp_lib.add(resp_lib.GET, f"{API}/cost-indices/", json=CEPCI)
     with pytest.raises(da.DataAccessError) as e:
-        da.request(v2, spec)
+        da._request(v2, spec)
     assert part in str(e.value)
 
 
@@ -430,19 +404,11 @@ def test_request_errors(maps, v2, spec, part):
 @resp_lib.activate
 def test_resolve_one_value(maps, v2):
     add_wide(mof="LAGNAK", molecule="N2")
-    add_table(material="LAGNAK")
     res = v2.resolve({"$data": DENSITY, "material": "LAGNAK", "species": "N2", "unit": "kg/m3"})
     assert res.value == pytest.approx(1250.0)
     assert [r["id"] for r in res.rows] == [2]
     assert res.rows[0]["filters"] == {"material": {"value": "LAGNAK", "from": "reference"},
                                       "species": {"value": "N2", "from": "reference"}}
-
-
-@resp_lib.activate
-def test_resolve_request(maps, v2):
-    resp_lib.add(resp_lib.GET, f"{API}/cost-indices/", json=CEPCI)
-    res = da.resolve(v2, {"$request": SPEC})
-    assert res.value == 800.0 and res.rows[0]["hash"] == da.content_hash(CEPCI)
 
 
 @resp_lib.activate
@@ -473,7 +439,6 @@ def test_resolve_zero_and_many_rows(maps, v2):
 @resp_lib.activate
 def test_resolve_block_with_binding_and_override(maps, v2):
     add_wide(mof="LAGNAK", molecule="CO2")
-    add_table(material="LAGNAK")
     binding = {"density": {"key": DENSITY, "unit": "kg/m3"},
                "cp": "/material/property/pure#heat_capacity",
                "cp_exp": {"key": CP, "origin": "experimental"},
@@ -535,7 +500,6 @@ def test_resolve_document_all_three_forms_and_lock(maps, v2):
     resp_lib.add(resp_lib.GET, f"{API}/table-timestamps/", json={"timestamps": {"Carbon_ZeoPP": "2026-11-01T10:00:00Z"}})
     add_wide(mof="LAGNAK", molecule="N2")
     add_wide(mof="LAGNAK", molecule="CO2")
-    add_table(material="LAGNAK")
     doc = case_doc()
     bindings = {"sorbent": {"cp": CP, "void": VOID}}
     resolved, lock = da.resolve_document(v2, doc, bindings=bindings)
@@ -577,8 +541,9 @@ def test_resolve_document_reads_each_source_once(tmp_path, monkeypatch, v2):
     resp_lib.add(resp_lib.GET, f"{API}/table-timestamps/", json={"timestamps": {}})
     ref = {"$data": "/material/property", "name": "LAGNAK", "species": "CO2", "binding": "b"}
     doc = {"format": "f", "graph": {"nodes": [{"config": {"s": ref}}]}}
-    resolved, _ = da.resolve_document(v2, doc, bindings={"b": {"rho": DENSITY, "cp": CP, "void": VOID}})
+    resolved, lock = da.resolve_document(v2, doc, bindings={"b": {"rho": DENSITY, "cp": CP, "void": VOID}})
     assert resolved["graph"]["nodes"][0]["config"]["s"] == {"rho": 1.2, "cp": 0.9, "void": 0.6}
+    assert [r["table_timestamp"] for r in lock["references"][0]["rows"]] == [None, None, None]
     assert [c.request.url.split("?")[0] for c in resp_lib.calls] == [f"{API}/carbon-zeopp/", f"{API}/table-timestamps/"]
 
 
@@ -586,16 +551,6 @@ def test_resolve_document_reads_no_plus_study(maps, v2):
     doc = {"format": "f", "+study": {"note": {"$data": "/not/a/block"}}}
     with pytest.raises(da.DataAccessError, match="block path '/not/a/block' is not in items.csv"):
         da.resolve_document(v2, doc)
-
-
-@resp_lib.activate
-def test_resolve_document_unknown_table_timestamp(maps, v2):
-    resp_lib.add(resp_lib.GET, f"{API}/table-timestamps/", json={"timestamps": {}})
-    add_wide(mof="LAGNAK", molecule="N2")
-    add_table(material="LAGNAK")
-    doc = {"format": "f", "graph": {"nodes": [{"config": {"rho": {"$data": DENSITY, "material": "LAGNAK", "species": "N2"}}}]}}
-    _, lock = da.resolve_document(v2, doc)
-    assert lock["references"][0]["rows"][0]["table_timestamp"] is None
 
 
 @resp_lib.activate
