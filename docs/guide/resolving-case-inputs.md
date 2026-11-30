@@ -33,8 +33,9 @@ occurs in more than one group of the block. The item is its name in the ontology
 
 Filters are the names of `prisma_api.data_access.FILTERS`: `material`, `species`, `origin`,
 `quantity`, `energy_kind`, `location`, `price_year`, `currency`, `assessment_year`,
-`scenario_label`, `at`, `endpoint`. Only `origin` takes a list, in order of preference
-(`["experimental", "theoretical"]`). `unit` converts the value; the row records the conversion.
+`scenario_label`, `at`, `owner`, `endpoint`. Only `origin` takes a list, in order of preference
+(`["experimental", "theoretical"]`). `owner` is the record that a row of `/properties/` belongs to:
+`{"kind": "region", "id": 3}`. `unit` converts the value; the row records the conversion.
 A key is read as it is written: a key that is not a filter name, `$data`, `$request`, `unit`,
 `override`, `binding` or `name` stops the command.
 

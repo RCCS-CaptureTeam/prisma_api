@@ -6,7 +6,7 @@ views:
     results: results
     table: Property
     filters: {quantity: name}
-    row: {id: id, quantity: name, source: reference_doi}
+    row: {id: id, quantity: name, source: reference_doi, owner.kind: content_type_model, owner.id: object_id}
   fields:
   - {field: count, seen: both, key: {block: dbrec, group: Lists and pagination, item: +record count}}
   - {field: results, seen: both, key: {block: dbrec, group: Lists and pagination, item: +page of records}}

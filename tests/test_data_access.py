@@ -282,6 +282,19 @@ def test_list_values_dict_filter_matches_each_key(maps, v2):
 
 
 @resp_lib.activate
+def test_owner_selects_one_row_of_the_shipped_properties_view(v2):
+    owners = [(10.9, "region", 3), (5.0, "region", 39), (7.0, "source", 3)]
+    recs = [{"id": i, "name": "T_amb", "value": t, "units": "C", "content_type_model": kind, "object_id": oid}
+            for i, (t, kind, oid) in enumerate(owners, 1)]
+    resp_lib.add(resp_lib.GET, f"{API}/properties/", json={"count": 3, "results": recs})
+    ref = {"$data": VALUE, "quantity": "T_amb", "endpoint": "/api/v2/properties/"}
+    res = da.resolve(v2, {**ref, "owner": {"kind": "region", "id": 3}})
+    assert (res.value, res.rows[0]["owner"]) == (10.9, {"kind": "region", "id": 3})
+    with pytest.raises(da.DataAccessError, match="3 values"):
+        da.resolve(v2, ref)
+
+
+@resp_lib.activate
 def test_list_values_unit_conversion(maps, v2):
     add_wide(mof="LAGNAK")
     rows = da.list_values(v2, DENSITY, unit="kg/m3", material="LAGNAK")

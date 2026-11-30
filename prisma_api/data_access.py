@@ -42,7 +42,7 @@ __all__ = [
 ]
 
 FILTERS = ("material", "species", "origin", "quantity", "energy_kind", "location", "price_year",
-           "currency", "assessment_year", "scenario_label", "at", "endpoint")
+           "currency", "assessment_year", "scenario_label", "at", "owner", "endpoint")
 STUDY_FILTERS = ("location", "assessment_year", "scenario_label", "price_year", "currency")
 
 FOLDER = Path(__file__).parent / "mappings"
