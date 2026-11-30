@@ -177,7 +177,8 @@ def _write_json(path: Path, doc: dict) -> None:
         tmp.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
         tmp.replace(path)
     except OSError as exc:
-        tmp.unlink(missing_ok=True)
+        with contextlib.suppress(OSError):  # the folder of the temporary file can be absent
+            tmp.unlink()
         raise SyncError(f"cannot write {path}: {exc}") from exc
 
 
