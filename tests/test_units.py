@@ -25,6 +25,7 @@ def test_equal_strings_are_not_parsed():
     ("cm^-3", "m^-3", 1e6),                 # negative exponent with a prefix
     ("mol/(kg·Pa)", "mol/(kg·bar)", 1e5),
     ("1", "%", 100.0),                      # no dimension; % = 0.01
+    ("-", "1", 1.0), ("[-]", "%", 100.0),   # cloud spellings of no unit
     ("1/s", "1/h", 3600.0),
     # prefixes
     ("nm", "m", 1e-9), ("um", "m", 1e-6), ("µm", "m", 1e-6), ("mm", "m", 1e-3), ("cm", "m", 1e-2),

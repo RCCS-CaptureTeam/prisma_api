@@ -89,6 +89,8 @@ def _parse(unit: str) -> tuple[F, F, dict]:
     text = unit.strip()
     if text in _CELSIUS:
         return F(1), F("273.15"), {"K": 1}
+    if text in ("-", "[-]"):  # cloud spellings of "no unit"
+        return F(1), F(0), {}
     if not text:
         raise UnitError(f"unit {unit!r} is empty")
 
