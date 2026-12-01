@@ -450,8 +450,8 @@ def validate(root: str | Path, manifest: str | Path | None = None,
                             f"(material_id.on_missing: {(data.get('material_id') or {}).get('on_missing', 'create')})")
     unmentioned = [f for f in files if f not in mentioned and f not in excluded]
     if unmentioned:
-        warnings.append(f"{len(unmentioned)} file(s) are not mentioned by any source (not packed), "
-                        f"e.g. {unmentioned[:5]}")
+        warnings.append(f"{len(unmentioned)} file(s) are not mentioned by any source (not ingested; when "
+                        f"ticked in a folder tree they are sent as raw files), e.g. {unmentioned[:5]}")
     return {
         "ok": not errors, "manifest": str(manifest_path), "root": str(root),
         "files_total": len(files), "sources": summary, "targets_checked": catalogue is not None,
@@ -600,9 +600,13 @@ def pack(root: str | Path, manifest: str | Path | None = None, out: str | Path =
     ``tags`` adds tag names to the manifest's ``dataset.tag``; the platform
     tags everything the package writes with all of them.
 
-    ``selection`` (from :func:`fetch_selection`) limits the zip to the files
-    ticked in the platform's source tree; it is recorded in the zip so the
-    upload attaches to that tree.
+    ``selection`` (from :func:`fetch_selection`) makes the zip hold exactly
+    the files ticked in the platform's source tree: unticked files are left
+    out, and ticked files no source reads are packed too, as raw files the
+    platform keeps (and can publish on Zenodo) but does not ingest. They
+    are listed in ``files`` like the rest and marked in the zip's source tree
+    (``packed: true`` with a status other than ``read``). The selection is
+    recorded in the zip so the upload attaches to that tree.
     """
     root = Path(root)
     all_files = list_files(root)
@@ -621,18 +625,21 @@ def pack(root: str | Path, manifest: str | Path | None = None, out: str | Path =
     paths = sorted({f["path"] for item in resolved
                     if item["source"].get("target") != "skip" or item["source"].get("pack")
                     for f in item["files"]})
+    unread: list[str] = []
     if ticked is not None:
         pid = selection["package"]
         new = sorted(set(all_files) - in_tree)
         unread = sorted((ticked & set(all_files)) - set(paths))
         gone = sorted(ticked - set(all_files))
+        # Every ticked file is sent: those no source reads go as raw files (kept, not ingested).
+        paths = sorted(set(paths) | set(unread))
         report["warnings"].append(f"tree #{pid}: {len(paths)} ticked file(s) packed, {len(excluded)} left out")
         if new:
             report["warnings"].append(f"{len(new)} file(s) are newer than tree #{pid} and were left out, e.g. "
                                       f"{new[:3]}; resend it with: prisma-dataset tree . --package {pid}")
         if unread:
-            report["warnings"].append(f"{len(unread)} ticked file(s) are not read by any manifest source, so "
-                                      f"they are not sent, e.g. {unread[:3]}")
+            report["warnings"].append(f"{len(unread)} ticked file(s) are not read by any manifest source; they "
+                                      f"are sent as raw files (kept, not ingested), e.g. {unread[:3]}")
         if gone:
             report["warnings"].append(f"{len(gone)} ticked file(s) are no longer in the folder, e.g. {gone[:3]}")
     package = dict(data.get("package") or {})
@@ -658,18 +665,21 @@ def pack(root: str | Path, manifest: str | Path | None = None, out: str | Path =
         for p in paths:
             zf.write(root / p, arcname=p)
     report.update(zip=str(out), zip_bytes=out.stat().st_size, files_packed=len(paths), package=package,
-                  tags=all_tags)
+                  tags=all_tags, files_raw_only=unread)
     return report
 
 
 def source_tree(root: Path, files: list[str], resolved: list[dict], checksums: dict[str, str]) -> dict:
     """
     Every file of the source folder with its size and what the manifest does
-    with it: ``read`` (by a source, packed), ``skipped`` (a skip source, with
-    its reason) or ``unmentioned``. The platform shows this tree on the
-    uploads page, where staff choose per file whether it is in the dataset and
-    whether its data is by others (kept out of Zenodo). The server re-derives
-    the status from the manifest; this copy is informational.
+    with it: ``read`` (by a source), ``skipped`` (a skip source, with its
+    reason) or ``unmentioned``, and ``packed``: whether the file is in the
+    zip (the packed files are those with a checksum). A packed file whose
+    status is not ``read`` is a raw file: kept by the platform, not ingested.
+    The platform shows this tree on the uploads page, where staff choose per
+    file whether it is in the dataset and whether its data is by others
+    (kept out of Zenodo). The server re-derives the status from the
+    manifest; this copy is informational.
     """
     status: dict[str, dict] = {}
     for item in resolved:
@@ -683,7 +693,7 @@ def source_tree(root: Path, files: list[str], resolved: list[dict], checksums: d
     entries = []
     for path in files:
         entry = {"path": path, "size": (root / path).stat().st_size,
-                 **status.get(path, {"status": "unmentioned"})}
+                 **status.get(path, {"status": "unmentioned"}), "packed": path in checksums}
         if path in checksums:
             entry["sha256"] = checksums[path]
         entries.append(entry)

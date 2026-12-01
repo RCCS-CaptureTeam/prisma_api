@@ -62,7 +62,7 @@ decide what the data *means* before choosing where it goes. Generic targets
 a queryable record, and they do not appear as the data's own table on the
 dataset page. Use `run_inputs` only for values a model run *consumed*, and
 `run_results` only when no typed target fits. Measurements and simulation
-outputs that the catalogue has a table for (for example isotherm points)
+outputs that the catalogue has a table for (for example isotherms)
 belong in that table.
 
 ## 3. Profile the ticked files (read-only)
@@ -107,11 +107,12 @@ under `lineage` (an older version of the same dataset); that one may stay.
 For the other sections:
 
 - Map each family to the best target in the catalogue. Map columns to the target's fields; for "any names you choose" targets, pick short snake_case names and give their `units`.
-- A wide file of one quantity at several conditions goes to the catalogue's curve or point target (today `isotherms`: one stored row per material and pressure) with the condition of each column declared in the manifest, never to `run_inputs` or `run_results` as one column per condition. If the catalogue has no such target, say so in the hand-over instead of quietly storing the columns under chosen names.
-- Do not drop how a value was obtained. Where the target can record a basis for each value (`isotherms` has `basis_column` and `basis_rules`), read the distinct notes from step 3 and write one rule per calculation, listing the conditions it applies to; the default basis is what the rest were. Keep the authors' own text (it is stored beside the value) and map flag columns to the target's quality column.
+- A wide file of one quantity at several conditions goes to the catalogue's curve or point target (today `isotherms`: one stored curve per material, gas and temperature, with a value per pressure) with the condition of each column declared in the manifest, never to `run_inputs` or `run_results` as one column per condition. If the catalogue has no such target, say so in the hand-over instead of quietly storing the columns under chosen names.
+- Do not drop how a value was obtained. Where the target can record a basis for each value (`isotherms` has `basis_column` and `basis_rules`), read the distinct notes from step 3 and write one rule per calculation, listing the conditions it applies to; the default basis is what the rest were. Keep the authors' own text (it is stored beside each value) and map flag columns to the target's quality column. Set `sim_or_exp: exp` on an `isotherms` source of measured data (the default is `sim`).
 - For PrISMa v2 flowsheet outputs, give the run `screening_analysis: <analysis name>` (ask the user for the name if the files do not make it certain), send the per-material outputs to `run_results`, and name each column `<node_id>.<output>` after the node in the case's flowsheet, with `units` for every column. Without the node prefix an output only reaches the study page's Visualiser, not its TEA, LCA or Process tab.
+- Files that are one object each (one structure per material, such as `.cif` files) go to the catalogue's per-file target (today `cifs`, kind `files`), not under `skip` and not as raw files. Check that the file names (or a `{material}` path capture) spell the same material ids as the data files, using the same `strip_suffixes`. Structures sent this way are never made primary; say so in the hand-over if the dataset's materials have no other structure.
 - Use `rows: supplement` for per-material data that should join onto each run's records. Keep `rows: create` on the files that define which materials a run covered.
-- Give every ticked file a source. Put ticked files that hold nothing to ingest (plots, notebooks, copies, partial or temporary files) under `target: skip` with a specific reason.
+- Give every ticked file a source. Put ticked files that hold nothing to ingest (plots, notebooks, copies, partial or temporary files) under `target: skip` with a specific reason. Every ticked file is sent either way: a file no source reads goes as a raw file, kept and publishable on Zenodo but not ingested. If the user only wants the files kept and published for now, `sources: []` is a valid manifest; say so in the hand-over.
 - Comment judgement calls in the YAML, e.g. `# 2,525 of 8,236 rows; the full file is X`.
 
 ## 5. Check until clean
@@ -123,8 +124,9 @@ prisma-dataset send . <server> --json        # pack the ticked files and dry run
 
 Fix every error and repeat. Then read the dry-run counts critically:
 
-- Rows per run should match the records in that run's files. For a typed target, find its own table in the dry-run counts (e.g. `adsorption_isotherm: created N`). If the data you meant to store as records only shows as `AnalysisRunInput` / `AnalysisResult`, or the table is absent, the source is on the wrong target: go back to step 4.
+- Rows per run should match the records in that run's files. For a typed target, find its own table in the dry-run counts (e.g. `Carbon_Isotherm: created N`, counting curves: one per material, not one per pressure). If the data you meant to store as records only shows as `AnalysisRunInput` / `AnalysisResult`, or the table is absent, the source is on the wrong target: go back to step 4.
 - Blank values make no record. The run's report gives how many were skipped (`isotherm_blank_points`); that should match the empty cells you saw when profiling.
+- For a per-file target, `CIF: created + linked + unchanged + repeated_in_package` should equal the number of files sent. A shortfall means files named materials that `on_missing: skip` dropped.
 - Unexpected "materials created" usually mean id spellings need `strip_suffixes` or reference-system `aliases`.
 - Any deletions should be explained.
 

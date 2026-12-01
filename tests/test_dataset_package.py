@@ -182,8 +182,8 @@ def test_pack_lists_the_whole_source_tree(package, tmp_path):
     by_path = {f["path"]: f for f in tree["files"]}
     assert tree["_schema"] == dp.SOURCE_TREE_SCHEMA
     assert by_path["Results/fig.pdf"] == {"path": "Results/fig.pdf", "size": 4, "status": "skipped",
-                                          "source": "figures", "reason": "derived"}
-    assert by_path["README.md"]["status"] == "unmentioned"
+                                          "source": "figures", "reason": "derived", "packed": False}
+    assert (by_path["README.md"]["status"], by_path["README.md"]["packed"]) == ("unmentioned", False)
     assert by_path["Data/features.csv"]["status"] == "read" and len(by_path["Data/features.csv"]["sha256"]) == 64
     assert ".git/HEAD" not in by_path
     assert tree["total_files"] == len(tree["files"])
@@ -356,7 +356,7 @@ def test_send_tree_without_a_manifest_needs_a_slug(tmp_path):
         dp.send_tree(tmp_path, PrismaAPIv2(key="k"))
 
 
-def test_pack_sends_only_ticked_files(package, tmp_path):
+def test_pack_sends_exactly_the_ticked_files(package, tmp_path):
     root, manifest = package
     (root / "Data/new.csv").write_text("MOF\n")                     # appeared after the tree was sent
     selection = {"package": 42, "columns": ["path", "integrated", "exclude_from_zenodo", "status"],
@@ -371,11 +371,19 @@ def test_pack_sends_only_ticked_files(package, tmp_path):
     with zipfile.ZipFile(out) as zf:
         names = set(zf.namelist())
         packed = yaml.safe_load(zf.read(dp.MANIFEST_NAME))
-    assert names == {dp.MANIFEST_NAME, dp.SOURCE_TREE_NAME, "Data/features.csv", "Data/tea.yaml"}
+        tree = {f["path"]: f for f in json.loads(zf.read(dp.SOURCE_TREE_NAME))["files"]}
+    # The ticked but unread README goes as a raw file; unticked and newer files stay out.
+    assert names == {dp.MANIFEST_NAME, dp.SOURCE_TREE_NAME, "Data/features.csv", "Data/tea.yaml", "README.md"}
+    assert set(packed["files"]) == {"Data/features.csv", "Data/tea.yaml", "README.md"}
     assert packed["package"]["tree_package"] == 42
+    assert (tree["README.md"]["status"], tree["README.md"]["packed"]) == ("unmentioned", True)
+    assert tree["README.md"]["sha256"] == packed["files"]["README.md"]
+    assert (tree["Data/features.csv"]["status"], tree["Data/features.csv"]["packed"]) == ("read", True)
+    assert tree["TEA/Case 1/2_cycle/results.csv"]["packed"] is False
+    assert report["files_raw_only"] == ["README.md"]
     text = "\n".join(report["warnings"])
     assert "newer than tree #42" in text and "Data/new.csv" in text
-    assert "not read by any manifest source" in text and "README.md" in text
+    assert "sent as raw files" in text and "README.md" in text
     assert dp.packed_tree(out) == 42
 
 

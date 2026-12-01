@@ -24,9 +24,10 @@ This lists the **targets**, the places data can go. Each target has a kind:
 | `rows` | one per material (or benchmark), e.g. features | an id column |
 | `run_rows` | one per material per **run** (a case or variant of your model), e.g. results | an id column, and a run binding (`run` or `runs_where`) |
 | `parameters` | model inputs shared by runs (defaults, prices, indices) | a parameter set and a layout |
+| `files` | one per file, e.g. a crystal structure (`cifs`) | nothing beyond the path: the file names its material |
 | `skip` | nothing: files you deliberately leave out | a `reason` |
 
-Prefer a typed target over "any names you choose" when the platform has a table for your data. For example, a file with one column per pressure is stored by `isotherms` as one record per material and pressure (see below), not as a blob of columns.
+Prefer a typed target over "any names you choose" when the platform has a table for your data. For example, a file with one column per pressure is stored by `isotherms` as one isotherm curve per material (see below), not as a blob of columns.
 
 Some targets have fixed fields; `targets` prints them with their types and units. Others say **"any names you choose"**: for those you name your columns yourself and give their units. Use these for data the platform has no table for yet.
 
@@ -96,7 +97,7 @@ Each source matches files with a `path` pattern and sends them to one `target`.
 
 ### Isotherms (one column per pressure)
 
-A file like `MOF, 223_K_5_bar, 223_K_10_bar, 223_K_170_bar, data_quality_flag, source` is stored by the `isotherms` target: each value becomes one isotherm record (material, gas, temperature, pressure, loading in mol/kg). Records with no value (an empty cell) are not made.
+A file like `MOF, 223_K_5_bar, 223_K_10_bar, 223_K_170_bar, data_quality_flag, source` is stored by the `isotherms` target: each row becomes one isotherm curve (material, gas, temperature) whose points are the pressure columns (loading in mol/kg), each with its own basis, flag and note. Empty cells make no point.
 
 ```yaml
 runs:
@@ -113,6 +114,7 @@ sources:
     loading_units: mol/kg            # the only unit stored; convert nothing, just say it
     pressure_columns: {223_K_5_bar: 5, 223_K_10_bar: 10, 223_K_170_bar: 170}   # column -> bar
     quality_column: data_quality_flag          # kept as each point's quality flag
+    sim_or_exp: sim                            # optional: sim (default) or exp for measured data
     basis_column: source                       # the authors' note on how the values were obtained
     default_basis: gcmc                        # the basis of every point no rule matches
     basis_rules:                               # first match wins; `pressures` limits a rule to some columns
@@ -121,10 +123,27 @@ sources:
 ```
 
 - Every column must be named by `pressure_columns`, `basis_column`, `quality_column`, `id_column` or `ignore_columns`.
-- The authors' note is stored with every point as written; `basis` is your short label for it. Use one label per calculation, so users can filter (`GET /api/v2/adsorption-isotherm/?analysis_run=<run>&value_basis=clausius_clapeyron`).
+- The authors' note is stored with every point as written; `basis` is your short label for it. Use one label per calculation: the curves list each point's basis (`GET /api/v2/isotherms/?analysis_run=<run>`) and the MOF modal shows it on hover.
 - Isotherms need catalogue materials, not benchmarks (`reference_systems`).
-- A re-send replaces the run's points, so it is safe to repeat.
-- The dataset page lists the points as an **Isotherms** section: materials by pressure, with values from a different basis shaded.
+- A re-send replaces the run's curves, so it is safe to repeat. A curve an earlier (deprecated) version of the dataset stored for the same material, gas and temperature is shared rather than duplicated.
+- The dataset page shows the curves like any other isotherm: a badge in the materials table and a plot in the MOF modal.
+
+### Crystal structures (CIF files)
+
+The `cifs` target stores each `.cif` file as a structure of its material. The material is the file name without `.cif` (so `RSM1.cif` belongs to `RSM1`), or the `{material}` part of the path when the files are named the same in a folder per material.
+
+```yaml
+sources:
+  - id: structures
+    path: Data_files/cif_files/*.cif           # or: structures/{material}/relaxed.cif
+    target: cifs
+```
+
+- No other keys are needed. `material_id` (`strip_suffixes`, `on_missing`) applies as it does to id columns.
+- Your structures are never made the material's *primary* structure (the one that supplies its formula and cell on the platform). Platform staff choose that. On your dataset's page, logged-in users see every structure your dataset sent, primary or not.
+- A file that matches a structure the material already has, ignoring whitespace, is not stored twice. The existing one is linked to your dataset instead.
+- A re-send keeps the structures in step with the files you send: a structure whose file you drop or untick is unlinked from the dataset.
+- In the dry run, `CIF: created N, linked M` counts new and already-known structures.
 
 **Every file needs a home.** Each file in the folder should match a source; deliberate omissions go under `target: skip` with a reason. Every column of a file you read must be mapped or ignored. This means a new column, or a new file, is always noticed instead of silently dropped.
 
@@ -154,7 +173,7 @@ The listing always leaves out `.git` and cache folders and anything named `*.cla
 
 The command prints a link to the dataset's page. There, **View folder tree** opens the folder, with two checkboxes per file:
 
-- **In dataset:** only ticked files are packed and sent. Every file starts unticked.
+- **In dataset:** exactly the ticked files are packed and sent. Every file starts unticked. A ticked file that no manifest source reads is still sent, as a raw file: the platform keeps it and can publish it on Zenodo, but does not read it into its database. To send the ticked files as raw files only, use a manifest with `sources: []`.
 - **By others:** the data is not yours to republish, so it stays out of the platform's Zenodo publications.
 
 Ticks save as you click.
