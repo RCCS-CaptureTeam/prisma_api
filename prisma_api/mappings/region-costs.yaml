@@ -1,0 +1,22 @@
+endpoint: /api/v2/region-costs/
+views:
+- read:
+    path: /region-costs/
+    page: {limit: 500, offset: 0}
+    results: results
+    filters: {price_year: year}
+    row: {id: id, location.country: region, price_year: Year}
+  fields:
+  - {field: id, seen: documented, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: Name, seen: documented, key: {block: tprc, group: Keys, item: +id}}
+  - {field: region, seen: documented, key: {block: tpb, group: Location record, item: +country · ISO 3166-1 alpha-2 code}}
+  - {field: Region, seen: documented, key: {block: tpb, group: Keys, item: +location · Location record id (Location record of this block)}}
+  - {field: Units, seen: documented, key: {block: pval, group: Keys, item: unit}}
+  - {field: Unit, seen: documented, key: {block: pval, group: Keys, item: unit}}
+  - {field: Value, seen: documented, key: {block: tprc, group: Keys, item: price}, unit_field: Units}
+  - {field: Year, seen: documented, key: {block: tpb, group: Keys, item: price year · calendar year; a period is its low and high}}
+  - {field: Description, seen: documented, key: {block: shr, group: Free text and labels, item: +description}}
+  - {field: Reference, seen: documented, key: {block: vsrc, group: Keys, item: +source bibliographic id}}
+  - {field: created, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: updated, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: errors, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}

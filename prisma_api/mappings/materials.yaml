@@ -1,0 +1,88 @@
+endpoint: /api/v2/materials/
+views:
+- read:
+    path: /materials/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: MOF
+    filters: {material: name}
+    row: {id: id, material: name}
+  fields:
+  - {field: count, seen: both, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: both, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: offset, seen: both, key: {block: dbrec, group: Lists and pagination, item: +page position}}
+  - {field: limit, seen: both, key: {block: dbrec, group: Lists and pagination, item: +page position}}
+  - {field: id, seen: both, key: {block: mat, group: Keys, item: id}}
+  - {field: name, seen: both, key: {block: mat, group: Keys, item: name}}
+  - {field: cif_url, seen: both, key: {block: struct, group: Keys, item: file}}
+  - {field: structural_order, seen: both, key: {block: struct, group: Keys, item: structure kind}}
+  - {field: material_id, seen: both, key: {block: mat, group: Keys, item: id}}
+  - {field: material_backend, seen: both, key: {block: ygs, group: 'Adsorption, mixture rule', item: ideal adsorbed solution theory (IAST)}}
+  - {field: gas_basis, seen: both, key: {block: dset, group: Keys, item: species}}
+  - {field: supports_humid_ternary, seen: both, key: {block: dbrec, group: Schemas and catalogue metadata, item: +reserved field}}
+  - {field: tags, seen: both, key: {block: dbrec, group: Schemas and catalogue metadata, item: +reserved field}}
+  - {field: provenance, seen: both, key: {block: dset, group: Keys, item: +provenance}}
+  - {field: lifecycle, seen: both, key: {block: dbrec, group: Schemas and catalogue metadata, item: +field container}}
+  - {field: metadata, seen: both, key: {block: dbrec, group: Schemas and catalogue metadata, item: +field container}}
+  - {field: source_path, seen: both, key: {block: dbrec, group: Schemas and catalogue metadata, item: +reserved field}}
+  - {field: elements, seen: documented, key: {block: ppure, group: All phases, item: +species content · 1 · per species}}
+  - {field: 'elements[].symbol', seen: documented, key: {block: pval, group: Keys, item: +species}}
+  - {field: 'elements[].name', seen: documented, key: {block: ident, group: Keys, item: name}}
+  - {field: 'elements[].mass_fraction', seen: documented, key: {block: ppure, group: All phases, item: +species content · 1 · per species}, unit: '1'}
+  - {field: _schema, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +schema identifier}}
+  - {field: sections, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}
+  - {field: material, seen: documented, key: {block: dset, group: Keys, item: +material}}
+  - {field: counts, seen: documented, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: cifs, seen: documented, key: {block: struct, group: Crystal, item: CIF}}
+  - {field: isotherms, seen: documented, key: {block: qgs, group: Sorption equilibrium, item: uptake}}
+  - {field: water_kpis, seen: documented, key: {block: qgs, group: Sorption equilibrium, item: uptake}}
+  - {field: carbon_zeopp, seen: documented, key: {block: dT, group: Method, item: '+geometric pore analysis (Connolly, Zeo++)'}}
+  - {field: carbon_zeopp_experimental, seen: documented, key: {block: psol, group: Pore, item: +pore diameter}}
+  - {field: adsorption_singlepoint, seen: documented, key: {block: qgs, group: Sorption equilibrium, item: uptake}}
+  - {field: heat_capacity, seen: documented, key: {block: ppure, group: All phases, item: heat capacity}}
+  - {field: isotherm_h2, seen: documented, key: {block: qgs, group: Sorption equilibrium, item: uptake}}
+  - {field: adsorption_isotherm, seen: documented, key: {block: qgs, group: Sorption equilibrium, item: uptake}}
+  - {field: mofchecker, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +field container}}
+  - {field: zeopp_metrics, seen: documented, key: {block: dT, group: Method, item: '+geometric pore analysis (Connolly, Zeo++)'}}
+  - {field: mof_h2, seen: documented, key: {block: qgs, group: Sorption equilibrium, item: uptake}}
+  - {field: h2_results, seen: documented, key: {block: qgs, group: Sorption equilibrium, item: uptake}}
+  - {field: properties, seen: documented, key: {block: dset, group: Keys, item: values or table or file}}
+  - {field: missing, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: manifest.json, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +stored file}}
+  - {field: 'cifs[].content', seen: documented, key: {block: struct, group: Crystal, item: CIF}}
+  - {field: 'cifs[].filename', seen: documented, key: {block: struct, group: Keys, item: file}}
+  - {field: 'cifs[].file', seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +stored file}}
+  - {field: 'cifs[].md5', seen: documented, key: {block: struct, group: Keys, item: +file checksum}}
+  - {field: 'cifs[].tags', seen: documented, key: {block: dbrec, group: Record identity and references, item: +record label}}
+  - {field: 'cifs[].primary', seen: documented, key: {block: struct, group: Keys, item: file}}
+  - {field: 'cifs[].file_url', seen: documented, key: {block: struct, group: Keys, item: file}}
+  - {field: 'cifs[].cif_url', seen: documented, key: {block: struct, group: Keys, item: file}}
+  - {field: 'cifs[].chemical_formula_descriptive', seen: documented, key: {block: ident, group: Identifiers, item: +formula}}
+  - {field: 'cifs[].chemical_formula', seen: documented, key: {block: ident, group: Identifiers, item: +formula}}
+  - {field: 'cifs[].chemical_formula_sum', seen: documented, key: {block: ident, group: Identifiers, item: +formula}}
+  - {field: 'cifs[].chemical_formula_structural', seen: documented, key: {block: ident, group: Identifiers, item: +formula}}
+  - {field: 'cifs[].chemical_name_common', seen: documented, key: {block: ident, group: Keys, item: name}}
+  - {field: 'cifs[].cell_formula_units_Z', seen: documented, key: {block: struct, group: Crystal, item: +Z · 1}}
+  - {field: 'cifs[].cell_volume', seen: documented, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: 'cifs[].cell_length_a', seen: documented, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: 'cifs[].cell_length_b', seen: documented, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: 'cifs[].cell_length_c', seen: documented, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: 'cifs[].cell_angle_alpha', seen: documented, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: 'cifs[].cell_angle_beta', seen: documented, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: 'cifs[].cell_angle_gamma', seen: documented, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: 'cifs[].symmetry_cell_setting', seen: documented, key: {block: struct, group: Crystal, item: +crystal system}}
+  - {field: 'cifs[].symmetry_space_group_name', seen: documented, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: 'cifs[].symmetry_space_group_name_H_M', seen: documented, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: 'cifs[].symmetry_space_group_name_Hall', seen: documented, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: 'cifs[].symmetry_Int_Tables_number', seen: documented, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: 'cifs[].space_group_name_H_M_alt', seen: documented, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: 'cifs[].space_group_name_Hall', seen: documented, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: 'cifs[].space_group_IT_number', seen: documented, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: materials, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: created, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: updated, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: errors, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: lifecycle.object_kind, seen: live, key: {block: dbrec, group: Schemas and catalogue metadata, item: +schema identifier}}
+  - {field: lifecycle.version, seen: live, key: {block: dbrec, group: Schemas and catalogue metadata, item: +schema identifier}}
+  - {field: metadata.django_candidate_tables, seen: live, key: {block: dbrec, group: Schemas and catalogue metadata, item: +database table name}}
+  - {field: metadata.source, seen: live, key: {block: dbrec, group: Schemas and catalogue metadata, item: +database table name}}

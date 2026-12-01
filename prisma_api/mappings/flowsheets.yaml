@@ -1,0 +1,35 @@
+endpoint: /api/v2/flowsheets/
+views:
+- fields:
+  - {field: _schema, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +schema identifier}}
+  - {field: _comment, seen: documented, key: {block: shr, group: Free text and labels, item: +description}}
+  - {field: template_id, seen: documented, key: {block: sheet, group: Keys, item: +id}}
+  - {field: label, seen: documented, key: {block: shr, group: Free text and labels, item: +label}}
+  - {field: description, seen: documented, key: {block: shr, group: Free text and labels, item: +description}}
+  - {field: evidence_refs, seen: documented, key: {block: vsrc, group: Keys, item: +source bibliographic id}}
+  - {field: nodes, seen: documented, key: {block: sheet, group: Keys, item: +unit operations}}
+  - {field: edges, seen: documented, key: {block: sheet, group: Keys, item: +streams}}
+  - {field: feeds, seen: documented, key: {block: stream, group: Stream type, item: external feed}}
+  - {field: products, seen: documented, key: {block: sheet, group: Keys, item: +product}}
+  - {field: flowsheet, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +field container}}
+  - {field: 'nodes[].node_id', seen: documented, key: {block: unit, group: Keys, item: +id}}
+  - {field: 'nodes[].model_path', seen: documented, key: {block: unit, group: Keys, item: '+implementation model · library + model name, from a unit-model catalogue'}}
+  - {field: 'nodes[].config', seen: documented, key: {block: unit, group: Keys, item: +design parameters}}
+  - {field: 'nodes[].role', seen: documented, key: {block: unit, group: Keys, item: +type}}
+  - {field: 'nodes[].owner', seen: documented, key: {block: sheet, group: Keys, item: +unit operations}}
+  - {field: 'nodes[].contracts', seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +schema definition}}
+  - {field: 'edges[].src_node_id', seen: documented, key: {block: stream, group: Keys, item: +from port}}
+  - {field: 'edges[].dst_node_id', seen: documented, key: {block: stream, group: Keys, item: +to port}}
+  - {field: 'edges[].stream_id', seen: documented, key: {block: stream, group: Keys, item: +id}}
+  - {field: 'edges[].lca_spec', seen: documented, key: {block: linv, group: Keys, item: +exchanges · Exchange records}}
+  - {field: 'edges[].data', seen: documented, key: {block: stream, group: Keys, item: +attached data}}
+  - {field: format, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +schema identifier}}
+  - {field: warnings, seen: documented, key: {block: lcmp, group: Keys computed by model, item: warnings}}
+  - {field: gaps, seen: documented, key: {block: pval, group: Status, item: missing}}
+  - {field: graph, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +field container}}
+  - {field: graph.calculation_order, seen: documented, key: {block: sheet, group: Keys, item: +solve order}}
+  - {field: provenance, seen: documented, key: {block: prov, group: Attached to, item: every system record}}
+  - {field: bundle, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +field container}}
+  - {field: created, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: updated, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: errors, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}

@@ -1,0 +1,25 @@
+endpoint: /api/v2/properties/
+views:
+- read:
+    path: /properties/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: Property
+    filters: {quantity: name}
+    row: {id: id, quantity: name, source: reference_doi, owner.kind: content_type_model, owner.id: object_id}
+  fields:
+  - {field: count, seen: both, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: both, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: name, seen: both, key: {block: pval, group: Keys, item: +quantity}}
+  - {field: domain, seen: both, key: {block: dbrec, group: Record identity and references, item: +record label}}
+  - {field: category, seen: both, key: {block: dbrec, group: Record identity and references, item: +record label}}
+  - {field: content_type, seen: both, key: {block: dbrec, group: Schemas and catalogue metadata, item: +database table name}}
+  - {field: content_type_id, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +database table name}}
+  - {field: object_id, seen: both, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: content_type_model, seen: live, key: {block: dbrec, group: Schemas and catalogue metadata, item: +database table name}}
+  - {field: description, seen: live, key: {block: shr, group: Free text and labels, item: +description}}
+  - {field: value, seen: live, key: {block: pval, group: Keys, item: value}, unit_field: units}
+  - {field: units, seen: live, key: {block: pval, group: Keys, item: unit}}
+  - {field: reference_name, seen: live, key: {block: vsrc, group: Keys, item: +source bibliographic id}}
+  - {field: reference_doi, seen: live, key: {block: vsrc, group: Keys, item: +source bibliographic id}}

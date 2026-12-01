@@ -1,0 +1,27 @@
+endpoint: /api/v2/transports/
+views:
+- read:
+    path: /transports/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: Transport
+    row: {id: id}
+  fields:
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: name, seen: both, key: {block: ltrn, group: Keys, item: +transport mode}}
+  - {field: cost_alpha1, seen: live, key: {block: tcor, group: Keys, item: coefficients}}
+  - {field: cost_alpha2, seen: live, key: {block: tcor, group: Keys, item: coefficients}}
+  - {field: cost_alpha3, seen: live, key: {block: tcor, group: Keys, item: coefficients}}
+  - {field: cost_alpha4, seen: live, key: {block: tcor, group: Keys, item: coefficients}}
+  - {field: cost_d_ref, seen: live, key: {block: tcor, group: Scaling law, item: +reference size · unit of the size variable}}
+  - {field: cost_m_ref, seen: live, key: {block: tcor, group: Scaling law, item: +reference size · unit of the size variable}}
+  - {field: pressure_value, seen: live, key: {block: cond, group: State and composition, item: pressure · Pa}, unit_field: pressure_units}
+  - {field: pressure_units, seen: live, key: {block: pval, group: Keys, item: unit}}
+  - {field: temperature_value, seen: live, key: {block: cond, group: State and composition, item: temperature · K}, unit_field: temperature_units}
+  - {field: temperature_units, seen: live, key: {block: pval, group: Keys, item: unit}}
+  - {field: carrier_capacity_value, seen: live, key: {block: ltrn, group: Keys, item: +carrier capacity · kg}, unit_field: carrier_capacity_units}
+  - {field: carrier_capacity_units, seen: live, key: {block: pval, group: Keys, item: unit}}
+  - {field: design_pressure_value, seen: live, key: {block: cond, group: Design parameters, item: +design pressure · Pa}, unit_field: design_pressure_units}
+  - {field: design_pressure_units, seen: live, key: {block: pval, group: Keys, item: unit}}
+  - {field: leakage_value, seen: live, key: {block: ltrn, group: Keys, item: +leakage per length · 1/m · per species}, unit_field: leakage_units}
+  - {field: leakage_units, seen: live, key: {block: pval, group: Keys, item: unit}}

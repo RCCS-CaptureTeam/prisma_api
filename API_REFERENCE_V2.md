@@ -58,6 +58,88 @@ api.v2.health()
 
 ---
 
+### Data access by ontology item
+
+The mapping files in `prisma_api/mappings/` join each cloud field to one ontology item. These
+methods read values by item address (`<block path>#<item>`, or `<block path>#<group>#<item>` when
+the name occurs in more than one group of the block). `get` and `list_values` return plain JSON
+whatever `set_return_format` says; `resolve` returns `Resolved(value, rows)`. A reference or filter error raises
+`prisma_api.data_access.DataAccessError`; an error status of the server raises `requests.HTTPError`. The guide
+[Resolving case inputs](docs/guide/resolving-case-inputs.md) shows the case-file side
+(`prisma-case resolve`).
+
+#### `api.v2.get(path, params=None)`
+
+GET of any path below `/api/v2`; returns the raw JSON. `$request` references use it.
+
+```python
+api.v2.get('/cost-indices/', {'year': 2023})
+# {'count': ..., 'results': [{'id': ..., 'Year': 2023, 'HIPC': ..., 'CEPCI': ..., 'UStoEUR_FX': ...}, ...]}
+```
+
+---
+
+#### `api.v2.list_values(key, *, unit=None, **filters)`
+
+One value row per record and matching field, from every readable endpoint that maps the item.
+`filters` are the names of `prisma_api.data_access.FILTERS` (`material`, `species`, `origin`,
+`quantity`, `energy_kind`, `location`, `price_year`, `currency`, `assessment_year`,
+`scenario_label`, `at`, `endpoint`). A filter goes into the query where the endpoint takes it and
+is then applied to the row; an endpoint that knows neither is left out. Only `origin` takes a
+list, in order of preference; `endpoint='/api/v2/<name>/'` keeps one endpoint. `unit` converts
+each value and adds a `conversion` entry.
+
+```python
+api.v2.list_values('/material/property/pure#density', unit='kg/m3', material='LAGNAK_clean')
+# one row per record, of this shape:
+# [{'key': '/material/property/pure#density', 'value': ..., 'unit': 'kg/m3',
+#   'id': 12, 'material': 'LAGNAK_clean', 'species': ..., 'origin': 'theoretical',
+#   'endpoint': '/api/v2/carbon-zeopp/', 'field': 'Density_g_per_cm3', 'table': 'Carbon_ZeoPP',
+#   'hash': 'sha256:<hex of the canonical JSON of the record>',
+#   'conversion': {'from': 'g/cm3', 'to': 'kg/m3', 'scale': 1000.0, 'offset': 0.0}}]
+```
+
+Only the row fields the endpoint's mapping gives are present. A record whose field is absent or
+`None` gives no row; the list can be empty. An unknown filter name, a list in a filter other than
+`origin`, an address that is not an item, an item that no readable endpoint maps, or a value that
+cannot be converted to `unit` raises `DataAccessError`.
+
+---
+
+#### `api.v2.resolve(reference, study=None, binding=None)`
+
+Value of one reference, as `prisma_api.data_access.Resolved(value, rows)`:
+
+```python
+api.v2.resolve({'$data': '/material/property/pure#density', 'material': 'LAGNAK_clean', 'species': 'CO2',
+                'unit': 'kg/m3'})
+api.v2.resolve({'$request': {'get': '/cost-indices/', 'params': {'year': 2023},
+                             'take': '/results/0/CEPCI', 'unit': '1'}})
+api.v2.resolve({'$data': '/material/property', 'name': 'LAGNAK_clean', 'species': 'CO2',
+                'override': {'void': 0.4}},
+               binding={'rho': {'key': '/material/property/pure#density', 'unit': 'kg/m3'},
+                        'cp': '/material/property/pure#heat capacity',
+                        'void': '/material/property/pure/solid#void fraction'})
+# Resolved(value={'rho': ..., 'cp': ..., 'void': 0.4}, rows=[...])
+```
+
+- A one-value reference must match exactly one row: zero rows (the message names the filters), or
+  more than one (the message names the row fields that differ), raise.
+- `take` of a `$request` is a JSON Pointer (RFC 6901) that starts with `/`, into the response; `unit` is stated, not
+  converted. Its row is `{'request', 'value', 'unit', 'key', 'hash'}`, `hash` being
+  `sha256:<hex>` of the response. A `$request` reference holds no other key.
+- A key of a reference that is not `$data`, `$request`, `unit`, `override`, `binding`, `name` or a
+  name of `FILTERS` raises.
+- `study` gives `location`, `assessment_year`, `scenario_label`, `price_year` and `currency` where
+  the reference states none, for the endpoints that know that filter.
+- A block reference needs `binding`; each entry is an item of that block or below it, or
+  `{'key': ..., 'unit': ..., <filters>}` (the entry's filters and unit win). A field in
+  `override` is not fetched and gives the row `{'model_field', 'value', 'override': True}`.
+- Each `$data` row carries `filters` (`{name: {'value': ..., 'from': 'reference' | 'study' | 'binding'}}`)
+  and, for a block, `model_field`.
+
+---
+
 ### Flowsheets
 
 #### `api.v2.get_flowsheet(name='dac_min')`

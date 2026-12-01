@@ -1,0 +1,14 @@
+endpoint: /api/v2/constants/
+views:
+- read:
+    path: /constants/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: Constant
+    filters: {quantity: param}
+    row: {id: id, quantity: param}
+  fields:
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: param, seen: both, key: {block: pval, group: Keys, item: +quantity}}
+  - {field: value, seen: both, key: {block: pval, group: Keys, item: value}, unit_field: units}
+  - {field: units, seen: both, key: {block: pval, group: Keys, item: unit}}

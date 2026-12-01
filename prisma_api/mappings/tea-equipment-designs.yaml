@@ -1,0 +1,3 @@
+endpoint: /api/v2/tea-equipment-designs/
+views:
+- fields: []

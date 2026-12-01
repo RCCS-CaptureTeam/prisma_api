@@ -1,0 +1,25 @@
+endpoint: /api/v2/cases/
+views:
+- read:
+    path: /cases/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: CaseStudy
+    row: {id: id, scenario_label: name}
+  fields:
+  - {field: count, seen: both, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: documented, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: offset, seen: documented, key: {block: dbrec, group: Lists and pagination, item: +page position}}
+  - {field: limit, seen: documented, key: {block: dbrec, group: Lists and pagination, item: +page position}}
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: name, seen: both, key: {block: pstudy, group: Keys, item: scenario label}}
+  - {field: source, seen: both, key: {block: pbnd, group: Plant keys now boundary streams, item: 'co2_source → feed stream: material + state'}}
+  - {field: sink, seen: both, key: {block: pbnd, group: Plant keys now boundary streams, item: sink → product stream to the storage system}}
+  - {field: region, seen: both, key: {block: lsup, group: Keys, item: +background scenario}}
+  - {field: transport_scenario, seen: both, key: {block: ltrn, group: Keys, item: +transport mode}}
+  - {field: utilities, seen: both, key: {block: pbnd, group: Keys, item: +background supply}}
+  - {field: study, seen: both, key: {block: pstudy, group: Keys, item: +study label}}
+  - {field: duration, seen: both, key: {block: pspec, group: Keys, item: plant lifetime · time}}
+  - {field: subsystems, seen: documented, key: {block: lca, group: Keys, item: +systems · system ids}}
+  - {field: case_studies, seen: documented, key: {block: pstudy, group: Keys, item: scenario label}}
+  - {field: date_created, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}

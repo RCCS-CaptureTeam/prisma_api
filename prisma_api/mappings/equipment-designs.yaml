@@ -1,0 +1,20 @@
+endpoint: /api/v2/equipment-designs/
+views:
+- read:
+    path: /equipment-designs/
+    page: {limit: 500, offset: 0}
+    results: results
+    row: {id: id, quantity: name, source: reference}
+  fields:
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: equipment_id, seen: documented, key: {block: unit, group: Keys, item: +equipment}}
+  - {field: key, seen: both, key: {block: tcor, group: Keys, item: size variable}}
+  - {field: value, seen: documented, key: {block: pval, group: Keys, item: value}}
+  - {field: name, seen: live, key: {block: pval, group: Keys, item: +quantity}}
+  - {field: units, seen: live, key: {block: pval, group: Keys, item: unit}}
+  - {field: lower_limit, seen: live, key: {block: pval, group: Keys, item: low}, unit_field: units}
+  - {field: upper_limit, seen: live, key: {block: pval, group: Keys, item: high}, unit_field: units}
+  - {field: fixed, seen: live, key: {block: pval, group: Status, item: provided}}
+  - {field: in_cost, seen: live, key: {block: tcor, group: Keys, item: size variable}}
+  - {field: in_design, seen: live, key: {block: unit, group: Keys, item: +design parameters}}
+  - {field: reference, seen: live, key: {block: vsrc, group: Keys, item: +source bibliographic id}}

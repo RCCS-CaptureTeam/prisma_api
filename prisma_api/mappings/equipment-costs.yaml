@@ -1,0 +1,23 @@
+endpoint: /api/v2/equipment-costs/
+views:
+- read:
+    path: /equipment-costs/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: EquipmentCost
+    row: {id: id, price_year: base_year}
+  fields:
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: equipment_id, seen: documented, key: {block: tcli, group: Keys, item: +unit operation}}
+  - {field: cost, seen: documented, key: {block: tcli, group: Values on the line, item: purchased equipment cost (Eq) · currency}}
+  - {field: A0, seen: live, key: {block: tcor, group: Keys, item: coefficients}}
+  - {field: A1, seen: live, key: {block: tcor, group: Keys, item: coefficients}}
+  - {field: A2, seen: live, key: {block: tcor, group: Keys, item: coefficients}}
+  - {field: A3, seen: live, key: {block: tcor, group: Keys, item: coefficients}}
+  - {field: A4, seen: live, key: {block: tcor, group: Keys, item: coefficients}}
+  - {field: A5, seen: live, key: {block: tcor, group: Keys, item: coefficients}}
+  - {field: base_region, seen: live, key: {block: tpb, group: Location record, item: +location as reported}}
+  - {field: base_year, seen: live, key: {block: tpb, group: Keys, item: price year · calendar year; a period is its low and high}}
+  - {field: cepci_ref, seen: live, key: {block: tesc, group: Cost year and currency, item: +cost index value from · 1}}
+  - {field: description, seen: live, key: {block: shr, group: Free text and labels, item: +description}}
+  - {field: notes, seen: live, key: {block: shr, group: Free text and labels, item: +notes}}

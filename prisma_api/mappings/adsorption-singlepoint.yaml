@@ -1,0 +1,48 @@
+endpoint: /api/v2/adsorption-singlepoint/
+views:
+- read:
+    path: /adsorption-singlepoint/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: adsorption_singlepoint
+    filters: {material: structure, species: component}
+    row: {id: id, material: structure, species: component}
+  fields:
+  - {field: id, seen: both, key: {block: dset, group: Keys, item: id}}
+  - {field: structure, seen: both, key: {block: dset, group: Keys, item: +material}}
+  - {field: md5, seen: both, key: {block: dT, group: Extra keys, item: +structure file used}}
+  - {field: mixture, seen: both, key: {block: cond, group: State and composition, item: mole fraction · mol/mol · per species}}
+  - {field: mixture_id, seen: both, key: {block: dset, group: Keys, item: id}}
+  - {field: config, seen: both, key: {block: dT, group: Extra keys, item: +computation configuration}}
+  - {field: config_hash, seen: both, key: {block: dT, group: Extra keys, item: +computation configuration}}
+  - {field: component, seen: both, key: {block: dset, group: Keys, item: species}}
+  - {field: temperature_K, seen: both, key: {block: cond, group: State and composition, item: temperature · K}, unit: K}
+  - {field: pressure_bar, seen: both, key: {block: cond, group: State and composition, item: pressure · Pa}, unit: bar}
+  - {field: run, seen: both, key: {block: prov, group: Computation run, item: +computation run · Computation run record}}
+  - {field: result, seen: both, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: meta_provenance, seen: both, key: {block: dbrec, group: Schemas and catalogue metadata, item: +field container}}
+  - {field: component_label, seen: live, key: {block: dset, group: Keys, item: species}}
+  - {field: mol_fraction, seen: live, key: {block: cond, group: State and composition, item: mole fraction · mol/mol · per species}, unit: mol/mol}
+  - {field: framework_charge_origin, seen: live, key: {block: struct, group: Crystal, item: +atomic partial charges}}
+  - {field: framework_cif_has_atom_site_charge, seen: live, key: {block: struct, group: Crystal, item: +atomic partial charges}}
+  - {field: charge_method, seen: live, key: {block: struct, group: Crystal, item: +atomic partial charges}}
+  - {field: ewald_precision, seen: live, key: {block: dT, group: Extra keys, item: +Ewald summation precision}}
+  - {field: component_is_charged, seen: live, key: {block: dT, group: Extra keys, item: +force field or functional}}
+  - {field: component_charge_origin, seen: live, key: {block: dT, group: Extra keys, item: +force field or functional}}
+  - {field: absolute_loading_mol_kg, seen: live, key: {block: qgs, group: Sorption equilibrium, item: uptake}, unit: mol/kg}
+  - {field: loading_sem_mol_kg, seen: live, key: {block: pval, group: Keys, item: +uncertainty}, unit: mol/kg}
+  - {field: loading_rel_sem, seen: live, key: {block: pval, group: Keys, item: +uncertainty}}
+  - {field: sampling_converged, seen: live, key: {block: dT, group: Extra keys, item: +sampling converged}}
+  - {field: sampling_passes, seen: live, key: {block: dT, group: Extra keys, item: +sampling passes}}
+  - {field: sampling_cycle_multiplier, seen: live, key: {block: dT, group: Extra keys, item: +sampling cycle multiplier}}
+  - {field: avg_number_of_molecules, seen: live, key: {block: qgs, group: Sorption equilibrium, item: uptake}}
+  - {field: provenance, seen: live, key: {block: dset, group: Keys, item: +provenance}}
+  - {field: meta_provenance.source_repo, seen: live, key: {block: vsrc, group: Keys, item: +modelling software}}
+  - {field: meta_provenance.source_repo_url, seen: live, key: {block: vsrc, group: Keys, item: +modelling software repository url}}
+  - {field: meta_provenance.source_repo_semantic_version, seen: live, key: {block: vsrc, group: Keys, item: +modelling software version}}
+  - {field: meta_provenance.source_repo_tag, seen: live, key: {block: vsrc, group: Keys, item: +modelling software tag}}
+  - {field: meta_provenance.source_commit_hash, seen: live, key: {block: vsrc, group: Keys, item: +modelling software commit}}
+  - {field: meta_provenance.files, seen: live, key: {block: vloc, group: Keys, item: document file}}
+  - {field: meta_provenance.files_sha256, seen: live, key: {block: vsrc, group: Keys, item: +run files sha256}}
+  - {field: meta_provenance.created_at, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: meta_provenance.created_by, seen: live, key: {block: dbrec, group: Record identity and references, item: +record author}}

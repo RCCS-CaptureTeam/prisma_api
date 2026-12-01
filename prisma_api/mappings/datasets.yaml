@@ -1,0 +1,37 @@
+endpoint: /api/v2/datasets/
+views:
+- fields:
+  - {field: ok, seen: documented, key: {block: dbrec, group: Runs and timestamps, item: +run status}}
+  - {field: counts, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: runs, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}
+  - {field: warnings, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: errors, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: dry_run, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write flag}}
+  - {field: sync_run, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}
+  - {field: version, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +dataset package}}
+  - {field: package, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +dataset package}}
+  - {field: dataset, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +dataset package}}
+  - {field: files, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +stored file}}
+  - {field: selected, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +stored file}}
+  - {field: has_zip, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write flag}}
+  - {field: url, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +dataset package}}
+  - {field: tags, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +dataset package}}
+  - {field: bumped, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +dataset package}}
+  - {field: title, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +dataset package}}
+  - {field: lineage, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +dataset package}}
+  - {field: columns, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +stored file}}
+  - {field: results, seen: documented, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: count, seen: documented, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: latest, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +dataset package}}
+  - {field: kind, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +dataset package}}
+  - {field: created_at, seen: documented, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: summary, seen: documented, key: {block: shr, group: Free text and labels, item: +description}}
+  - {field: changes, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}
+  - {field: _schema, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +schema identifier}}
+  - {field: manifest_schema, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +schema identifier}}
+  - {field: defaults, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +schema definition}}
+  - {field: targets, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +field container}}
+  - {field: description, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +schema definition}}
+  - {field: keys, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +schema definition}}
+  - {field: fields, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +schema definition}}
+  - {field: reference_system_kinds, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +schema definition}}

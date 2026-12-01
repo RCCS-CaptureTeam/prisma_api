@@ -1,0 +1,40 @@
+endpoint: /api/v2/table-timestamps/
+views:
+- fields:
+  - {field: timestamps, seen: live, key: {block: dbrec, group: Schemas and catalogue metadata, item: +field container}}
+  - {field: timestamps.MOF, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Water_KPIs, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Carbon_Isotherm, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Carbon_ZeoPP, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Carbon_ZeoPP_Experimental, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Molecule, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Reference, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Sink, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Source, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Subsystem, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Transport, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.TransportScenario, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.ProcessConditions, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Property, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.ContactorConfiguration, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.ProcessConfiguration, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Utility, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Region, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.CaseStudy, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Equipment, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.EquipmentCost, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Cost_Indices, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Constant, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.MEA, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.MEA_KPI, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.EconomicData, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.Scenario, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.ScreeningSummary, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.CIF, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.adsorption_singlepoint, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.heat_capacity, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.isotherm_H2, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.mofchecker, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.zeopp_metrics, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.ComputationRun, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: timestamps.OutputKpi, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}

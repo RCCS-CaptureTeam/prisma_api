@@ -1,0 +1,47 @@
+endpoint: /api/v2/materials-psdi/
+views:
+- read:
+    path: /materials-psdi/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: MOF
+    filters: {material: name}
+    row: {id: id, material: name}
+  fields:
+  - {field: count, seen: both, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: both, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: id, seen: both, key: {block: mat, group: Keys, item: id}}
+  - {field: name, seen: both, key: {block: mat, group: Keys, item: name}}
+  - {field: cif_url, seen: both, key: {block: struct, group: Keys, item: file}}
+  - {field: cif_filename, seen: both, key: {block: struct, group: Keys, item: file}}
+  - {field: formula_descriptive, seen: both, key: {block: ident, group: Identifiers, item: +formula}}
+  - {field: formula_hill, seen: both, key: {block: ident, group: Identifiers, item: +formula}}
+  - {field: formula_reduced, seen: both, key: {block: ident, group: Identifiers, item: +formula}}
+  - {field: formula_anonymous, seen: both, key: {block: ident, group: Identifiers, item: +formula}}
+  - {field: formula, seen: both, key: {block: ident, group: Identifiers, item: +formula}}
+  - {field: formula_calculated, seen: both, key: {block: ident, group: Identifiers, item: +formula}}
+  - {field: chemical_name, seen: both, key: {block: ident, group: Keys, item: name}}
+  - {field: periodic_dimensions, seen: both, key: {block: struct, group: Crystal, item: +periodic dimensions · 1}}
+  - {field: smiles, seen: both, key: {block: ident, group: Identifiers, item: SMILES}}
+  - {field: spacegroup_hm, seen: both, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: spacegroup_hall, seen: both, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: spacegroup_number, seen: both, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: cell_volume, seen: both, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: cell_lengths, seen: both, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: cell_angles, seen: both, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: cell_ratios, seen: both, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: unit_cell, seen: both, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: structural_order, seen: both, key: {block: struct, group: Keys, item: structure kind}}
+  - {field: smiles_linker, seen: documented, key: {block: struct, group: Framework, item: linker}}
+  - {field: formula_linker, seen: documented, key: {block: struct, group: Framework, item: linker}}
+  - {field: smiles_linker_PubChem, seen: documented, key: {block: struct, group: Framework, item: linker}}
+  - {field: formula_linker_PubChem, seen: documented, key: {block: struct, group: Framework, item: linker}}
+  - {field: count_dict_PubChem, seen: documented, key: {block: struct, group: Framework, item: +linker count per formula unit · 1 · per linker}}
+  - {field: smiles_node, seen: documented, key: {block: struct, group: Framework, item: node}}
+  - {field: formula_node, seen: documented, key: {block: struct, group: Framework, item: node}}
+  - {field: elements, seen: documented, key: {block: ppure, group: All phases, item: +species content · 1 · per species}}
+  - {field: 'elements[].symbol', seen: documented, key: {block: pval, group: Keys, item: +species}}
+  - {field: 'elements[].atomic_number', seen: documented, key: {block: ident, group: Identifiers, item: +atomic number}}
+  - {field: 'elements[].mass_fraction', seen: documented, key: {block: ppure, group: All phases, item: +species content · 1 · per species}, unit: '1'}
+  - {field: offset, seen: live, key: {block: dbrec, group: Lists and pagination, item: +page position}}
+  - {field: limit, seen: live, key: {block: dbrec, group: Lists and pagination, item: +page position}}

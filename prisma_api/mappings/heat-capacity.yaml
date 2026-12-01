@@ -1,0 +1,37 @@
+endpoint: /api/v2/heat-capacity/
+views:
+- read:
+    path: /heat-capacity/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: heat_capacity
+    filters: {material: structure}
+    row: {id: id, material: structure.name}
+  fields:
+  - {field: id, seen: both, key: {block: dset, group: Keys, item: id}}
+  - {field: structure, seen: both, key: {block: dset, group: Keys, item: +material}}
+  - {field: md5, seen: both, key: {block: dT, group: Extra keys, item: +structure file used}}
+  - {field: temperature_K, seen: both, key: {block: cond, group: State and composition, item: temperature · K}, unit: K}
+  - {field: Cp, seen: documented, key: {block: ppure, group: All phases, item: heat capacity}}
+  - {field: meta_provenance, seen: both, key: {block: dbrec, group: Schemas and catalogue metadata, item: +field container}}
+  - {field: run, seen: live, key: {block: prov, group: Computation run, item: +computation run · Computation run record}}
+  - {field: result, seen: live, key: {block: dbrec, group: Schemas and catalogue metadata, item: +field container}}
+  - {field: temperature_C, seen: live, key: {block: cond, group: State and composition, item: temperature · K}, unit: °C}
+  - {field: Cv_gravimetric_mean, seen: live, key: {block: ppure, group: All phases, item: heat capacity}}
+  - {field: Cv_gravimetric_std, seen: live, key: {block: pval, group: Keys, item: +uncertainty}}
+  - {field: Cv_molar_mean, seen: live, key: {block: ppure, group: All phases, item: heat capacity}}
+  - {field: Cv_molar_std, seen: live, key: {block: pval, group: Keys, item: +uncertainty}}
+  - {field: provenance, seen: live, key: {block: dset, group: Keys, item: +provenance}}
+  - {field: run.id, seen: live, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: run.workflow, seen: live, key: {block: prov, group: Computation run, item: +workflow · Workflow id}}
+  - {field: run.step, seen: live, key: {block: prov, group: Computation run, item: +workflow step}}
+  - {field: run.attempt_number, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run attempt number}}
+  - {field: run.status, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run status}}
+  - {field: run.started_at, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run time}}
+  - {field: run.ended_at, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run time}}
+  - {field: run.provenance, seen: live, key: {block: vsrc, group: Keys, item: +modelling software}}
+  - {field: run.provenance_bundle_uri, seen: live, key: {block: prov, group: Computation run, item: +provenance bundle uri}}
+  - {field: run.provenance_bundle_sha256, seen: live, key: {block: prov, group: Computation run, item: +provenance bundle sha256}}
+  - {field: result.id, seen: live, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: structure.id, seen: live, key: {block: dset, group: Keys, item: +material}}
+  - {field: structure.name, seen: live, key: {block: dset, group: Keys, item: +material}}

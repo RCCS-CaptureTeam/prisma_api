@@ -1,0 +1,30 @@
+endpoint: /api/v2/sinks/
+views:
+- read:
+    path: /sinks/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: Sink
+    row: {id: id}
+  fields:
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: name, seen: both, key: {block: pbnd, group: Plant keys now boundary streams, item: sink → product stream to the storage system}}
+  - {field: slug, seen: both, key: {block: dbrec, group: Record identity and references, item: +record label}}
+  - {field: lat, seen: both, key: {block: tpb, group: Location record, item: +latitude}}
+  - {field: lon, seen: both, key: {block: tpb, group: Location record, item: +longitude}}
+  - {field: coords_reference, seen: both, key: {block: vsrc, group: Keys, item: +source bibliographic id}}
+  - {field: coords_note, seen: both, key: {block: shr, group: Free text and labels, item: +notes}}
+  - {field: short_name, seen: live, key: {block: dbrec, group: Record identity and references, item: +record label}}
+  - {field: notes, seen: live, key: {block: shr, group: Free text and labels, item: +notes}}
+  - {field: coords_reference.id, seen: live, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: coords_reference.Name, seen: live, key: {block: vsrc, group: Keys, item: +source bibliographic id}}
+  - {field: coords_reference.Url, seen: live, key: {block: vsrc, group: Keys, item: +source bibliographic id}}
+  - {field: coords_reference.Doi, seen: live, key: {block: vsrc, group: Keys, item: +source bibliographic id}}
+  - {field: coords_reference.Description, seen: live, key: {block: shr, group: Free text and labels, item: +description}}
+  - {field: coords_reference.Year, seen: live, key: {block: vsrc, group: Keys, item: +source year · calendar year}}
+  - {field: created, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: updated, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: unchanged, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: skipped, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: changes, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: errors, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}

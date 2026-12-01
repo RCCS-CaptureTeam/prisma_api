@@ -1,0 +1,37 @@
+endpoint: /api/v2/material-properties/
+views:
+- read:
+    path: /material-properties/
+    page: {limit: 2000, offset: 0}
+    results: results
+    filters: {material: material, quantity: name}
+    row:
+      id: id
+      material: material
+      origin:
+        field: category
+        split: [., 0]
+      species:
+        field: category
+        split: [., 1]
+      quantity: name
+      source: reference_doi
+  fields:
+  - {field: count, seen: both, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: both, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: material, seen: both, key: {block: dset, group: Keys, item: +material}}
+  - {field: material_id, seen: documented, key: {block: dset, group: Keys, item: +material}}
+  - {field: category, seen: both, key: {block: dset, group: Keys, item: origin · How obtained pick (Provenance · How obtained)}}
+  - {field: name, seen: both, key: {block: pval, group: Keys, item: +quantity}}
+  - {field: value, seen: both, key: {block: pval, group: Keys, item: value}, unit_field: units}
+  - {field: units, seen: both, key: {block: pval, group: Keys, item: unit}}
+  - {field: description, seen: both, key: {block: shr, group: Free text and labels, item: +description}}
+  - {field: domain, seen: both, key: {block: dbrec, group: Record identity and references, item: +record label}}
+  - {field: reference, seen: documented, key: {block: dset, group: Keys, item: +provenance}}
+  - {field: reference_doi, seen: both, key: {block: vsrc, group: Keys, item: +source bibliographic id}}
+  - {field: reference_name, seen: both, key: {block: vsrc, group: Keys, item: +source bibliographic id}}
+  - {field: created, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: updated, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: deleted, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: errors, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}

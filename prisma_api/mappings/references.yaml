@@ -1,0 +1,17 @@
+endpoint: /api/v2/references/
+views:
+- read:
+    path: /references/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: Reference
+    row: {id: id, source: Doi}
+  fields:
+  - {field: count, seen: both, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: both, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: Name, seen: both, key: {block: vsrc, group: Keys, item: +source bibliographic id}}
+  - {field: Doi, seen: both, key: {block: vsrc, group: Keys, item: +source bibliographic id}}
+  - {field: Url, seen: both, key: {block: vsrc, group: Keys, item: +source url}}
+  - {field: Description, seen: both, key: {block: shr, group: Free text and labels, item: +description}}
+  - {field: Year, seen: both, key: {block: vsrc, group: Standard keys, item: +standard edition year}}

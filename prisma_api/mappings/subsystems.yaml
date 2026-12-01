@@ -1,0 +1,14 @@
+endpoint: /api/v2/subsystems/
+views:
+- read:
+    path: /subsystems/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: Subsystem
+    row: {id: id}
+  fields:
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: name, seen: both, key: {block: sheet, group: Keys, item: +id}}
+  - {field: type, seen: documented, key: {block: smat, group: Keys, item: +carbon origin · pick one (Exchange · Elementary flow · Carbon origin)}}
+  - {field: subsystem_type, seen: live, key: {block: smat, group: Keys, item: +carbon origin · pick one (Exchange · Elementary flow · Carbon origin)}}
+  - {field: notes, seen: live, key: {block: shr, group: Free text and labels, item: +notes}}

@@ -1,0 +1,21 @@
+endpoint: /api/v2/scenarios/
+views:
+- read:
+    path: /scenarios/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: Scenario
+    filters: {scenario_label: name}
+    row: {id: id, scenario_label: name}
+  fields:
+  - {field: count, seen: both, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: documented, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: name, seen: both, key: {block: pstudy, group: Keys, item: scenario label}}
+  - {field: print_name, seen: both, key: {block: dbrec, group: Record identity and references, item: +record label}}
+  - {field: type, seen: both, key: {block: vhow, group: 'How obtained: pick one', item: theoretical}}
+  - {field: case_study_id, seen: both, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: case_study_name, seen: both, key: {block: pstudy, group: Keys, item: scenario label}}
+  - {field: process_conditions, seen: documented, key: {block: unit, group: Keys, item: +operating conditions}}
+  - {field: process_conditions_id, seen: documented, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: batch, seen: live, key: {block: dbrec, group: Record identity and references, item: +record label}}

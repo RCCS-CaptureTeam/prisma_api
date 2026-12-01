@@ -1,0 +1,22 @@
+endpoint: /api/v2/carbon-zeopp/
+views:
+- read:
+    path: /carbon-zeopp/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: Carbon_ZeoPP
+    filters: {material: mof}
+    row: {id: id, material: mof, species: molecule}
+    fixed: {origin: theoretical}
+  fields:
+  - {field: id, seen: both, key: {block: dset, group: Keys, item: id}}
+  - {field: mof, seen: both, key: {block: dset, group: Keys, item: +material}}
+  - {field: pld, seen: documented, key: {block: psol, group: Pore, item: +pore diameter}}
+  - {field: good_structure, seen: both, key: {block: struct, group: Crystal, item: structure quality}}
+  - {field: molecule, seen: both, key: {block: dset, group: Keys, item: species}}
+  - {field: sim_or_exp, seen: documented, key: {block: dset, group: Keys, item: origin · How obtained pick (Provenance · How obtained)}}
+  - {field: Density_g_per_cm3, seen: both, key: {block: ppure, group: All phases, item: density}, unit: g/cm3}
+  - {field: POAVF, seen: both, key: {block: psol, group: Pore, item: void fraction}}
+  - {field: Cp_J_per_gK, seen: both, key: {block: ppure, group: All phases, item: heat capacity}, unit: J/(g·K)}
+  - {field: mof_ref, seen: live, key: {block: dset, group: Keys, item: id}}
+  - {field: Round, seen: live, key: {block: dset, group: Keys, item: +round}}

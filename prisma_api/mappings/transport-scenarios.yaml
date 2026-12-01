@@ -1,0 +1,12 @@
+endpoint: /api/v2/transport-scenarios/
+views:
+- read:
+    path: /transport-scenarios/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: TransportScenario
+    filters: {scenario_label: name}
+    row: {id: id, scenario_label: name}
+  fields:
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: name, seen: both, key: {block: pstudy, group: Keys, item: scenario label}}

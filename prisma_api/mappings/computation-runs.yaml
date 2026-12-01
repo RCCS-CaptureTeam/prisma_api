@@ -1,0 +1,27 @@
+endpoint: /api/v2/computation-runs/
+views:
+- read:
+    path: /computation-runs/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: ComputationRun
+    row: {id: id}
+  fields:
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: workflow_id, seen: both, key: {block: prov, group: Computation run, item: +workflow · Workflow id}}
+  - {field: step, seen: both, key: {block: prov, group: Computation run, item: +workflow step}}
+  - {field: status, seen: both, key: {block: dbrec, group: Runs and timestamps, item: +run status}}
+  - {field: provenance_bundle_sha256, seen: both, key: {block: prov, group: Computation run, item: +provenance bundle sha256}}
+  - {field: provenance_bundle_uri, seen: both, key: {block: prov, group: Computation run, item: +provenance bundle uri}}
+  - {field: sha256, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +stored file}}
+  - {field: bytes, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +stored file}}
+  - {field: uri, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +stored file}}
+  - {field: replaced, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write flag}}
+  - {field: Content-Disposition, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +stored file}}
+  - {field: workflow, seen: live, key: {block: prov, group: Computation run, item: +workflow · Workflow id}}
+  - {field: attempt_number, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run attempt number}}
+  - {field: started_at, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run time}}
+  - {field: ended_at, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run time}}
+  - {field: provenance, seen: live, key: {block: vsrc, group: Keys, item: +modelling software}}
+  - {field: provenance.engine, seen: live, key: {block: vsrc, group: Keys, item: +modelling software}}
+  - {field: provenance.dataset, seen: live, key: {block: dset, group: Keys, item: values or table or file}}

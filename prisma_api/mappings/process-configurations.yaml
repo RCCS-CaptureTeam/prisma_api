@@ -1,0 +1,15 @@
+endpoint: /api/v2/process-configurations/
+views:
+- read:
+    path: /process-configurations/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: ProcessConfiguration
+    row: {id: id}
+  fields:
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: name, seen: both, key: {block: shr, group: Free text and labels, item: +label}}
+  - {field: type, seen: documented, key: {block: sheet, group: Keys, item: +process type}}
+  - {field: process_type, seen: live, key: {block: sheet, group: Keys, item: +process type}}
+  - {field: purge_conditions, seen: live, key: {block: step, group: Keys, item: conditions}}
+  - {field: desiccant_conditions, seen: live, key: {block: unit, group: Keys, item: +operating conditions}}

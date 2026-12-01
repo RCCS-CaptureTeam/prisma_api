@@ -1,0 +1,15 @@
+endpoint: /api/v2/elements/
+views:
+- read:
+    path: /elements/
+    page: {limit: 500, offset: 0}
+    results: results
+    row: {id: id}
+  fields:
+  - {field: count, seen: both, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: both, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: id, seen: documented, key: {block: mat, group: Keys, item: id}}
+  - {field: symbol, seen: documented, key: {block: ident, group: Identifiers, item: +formula}}
+  - {field: name, seen: documented, key: {block: ident, group: Keys, item: name}}
+  - {field: atomic_number, seen: documented, key: {block: ident, group: Identifiers, item: +atomic number}}
+  - {field: atomic_weight, seen: documented, key: {block: struct, group: Molecule, item: molar mass}}

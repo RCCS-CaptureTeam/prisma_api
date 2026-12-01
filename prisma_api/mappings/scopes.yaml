@@ -1,0 +1,22 @@
+endpoint: /api/v2/scopes/
+views:
+- read:
+    path: /scopes/
+    page: {limit: 500, offset: 0}
+    results: results
+    filters: {scenario_label: name}
+    row: {id: id, scenario_label: name}
+  fields:
+  - {field: count, seen: both, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: both, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: name, seen: both, key: {block: pstudy, group: Keys, item: scenario label}}
+  - {field: description, seen: both, key: {block: shr, group: Free text and labels, item: +description}}
+  - {field: screening_analysis_id, seen: both, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: screening_analysis_name, seen: both, key: {block: pstudy, group: Keys, item: scenario label}}
+  - {field: case_study_id, seen: both, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: case_study_name, seen: both, key: {block: pstudy, group: Keys, item: +study label}}
+  - {field: created_by, seen: both, key: {block: dbrec, group: Record identity and references, item: +record author}}
+  - {field: created_at, seen: both, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: updated_at, seen: both, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: scope, seen: both, key: {block: pstudy, group: Keys, item: +case study scope}}

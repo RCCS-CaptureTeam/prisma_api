@@ -1,0 +1,20 @@
+endpoint: /api/v2/screening-outputs/
+views:
+- fields:
+  - {field: ok, seen: documented, key: {block: dbrec, group: Runs and timestamps, item: +run status}}
+  - {field: batches, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}
+  - {field: scenarios, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}
+  - {field: 'scenarios[].rows', seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: 'scenarios[].created', seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write flag}}
+  - {field: warnings, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: errors, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: zip_upload, seen: documented, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: state, seen: documented, key: {block: dbrec, group: Runs and timestamps, item: +run status}}
+  - {field: error, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: files_done, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: files_total, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: '*_L2-KPIs.csv', seen: documented, key: {block: ttea, group: Keys, item: +results}}
+  - {field: '*_L2_screening-Analysis.csv', seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +stored file}}
+  - {field: MOF, seen: documented, key: {block: mat, group: Keys, item: name}}
+  - {field: CAC, seen: documented, key: {block: tkpi, group: Levelised per unit of levelisation basis, item: +levelised cost · currency per unit of the quantity kind of the levelisation basis}}
+  - {field: n_materials, seen: documented, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates screened · 1}}

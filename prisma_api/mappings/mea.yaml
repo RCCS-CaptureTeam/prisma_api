@@ -1,0 +1,26 @@
+endpoint: /api/v2/mea/
+views:
+- read:
+    path: /mea/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: MEA
+    row: {id: id}
+  fields:
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: name, seen: both, key: {block: tlev, group: Keys, item: +comparator · system id or scenario_label}}
+  - {field: TDC, seen: live, key: {block: tlvl, group: Levels outside Rubin and NETL ladder, item: purchased equipment cost (Eq) · currency}, unit: EUR}
+  - {field: TCR, seen: live, key: {block: tlvl, group: 'Cost levels, from equipment up', item: total overnight cost (TOC) · currency}, unit: EUR}
+  - {field: FixedOPEX, seen: live, key: {block: topx, group: Reported totals, item: fixed opex · currency/yr}, unit: EUR}
+  - {field: VariableOPEX, seen: live, key: {block: topx, group: Reported totals, item: +variable opex · currency/yr}, unit: EUR}
+  - {field: CO2_captured, seen: live, key: {block: pspec, group: Keys, item: 'annual capacity · Value, rate of a Quantity kind (Study specification · Quantity kind: pick one)'}, unit: kg/h}
+  - {field: Power_ccs, seen: live, key: {block: pspec, group: Keys, item: +rated power · W}, unit: MW}
+  - {field: Efficiency_ccs, seen: live, key: {block: cond, group: Performance indicators, item: +energy efficiency · 1}, unit: '%'}
+  - {field: Temperature_heat, seen: live, key: {block: sener, group: Keys, item: +energy temperature low}, unit: degC}
+  - {field: Temperature_cool, seen: live, key: {block: sener, group: Keys, item: +energy temperature low}, unit: degC}
+  - {field: MEA_losses, seen: live, key: {block: cond, group: Amounts and ratios, item: '+mass ratio · kg/kg · per species, reference in the Value basis'}, unit: kg/t}
+  - {field: MEA_mass_fraction, seen: live, key: {block: cond, group: State and composition, item: +mass fraction · kg/kg · per species}, unit: kg/kg}
+  - {field: Solvent_Lifetime, seen: live, key: {block: unit, group: Keys, item: +inventory replacement interval · time · per material}, unit: yr}
+  - {field: Solvent_inventory, seen: live, key: {block: cond, group: Amounts and ratios, item: +material inventory · kg}, unit: kg}
+  - {field: steel_demand, seen: live, key: {block: linf, group: Keys, item: '+material inventory · Value, Conditions name'}, unit: kg}
+  - {field: notes, seen: live, key: {block: shr, group: Free text and labels, item: +notes}}

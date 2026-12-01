@@ -1,0 +1,22 @@
+endpoint: /api/v2/adsorption-isotherm/
+views:
+- read:
+    path: /adsorption-isotherm/
+    page: {limit: 500, offset: 0}
+    results: results
+    filters: {material: structure, species: component}
+    row: {id: id, material: structure, species: component}
+  fields:
+  - {field: id, seen: documented, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: structure, seen: documented, key: {block: dset, group: Keys, item: +material}}
+  - {field: md5, seen: documented, key: {block: dT, group: Extra keys, item: +structure file used}}
+  - {field: isotherm_id, seen: documented, key: {block: dset, group: Keys, item: id}}
+  - {field: config, seen: documented, key: {block: dT, group: Extra keys, item: +computation configuration}}
+  - {field: config_hash, seen: documented, key: {block: dT, group: Extra keys, item: +computation configuration}}
+  - {field: component, seen: documented, key: {block: dset, group: Keys, item: species}}
+  - {field: temperature_K, seen: documented, key: {block: cond, group: State and composition, item: temperature · K}, unit: K}
+  - {field: pressure_bar, seen: documented, key: {block: cond, group: State and composition, item: pressure · Pa}, unit: bar}
+  - {field: uptake, seen: documented, key: {block: qgs, group: Sorption equilibrium, item: uptake}}
+  - {field: run, seen: documented, key: {block: prov, group: Computation run, item: +computation run · Computation run record}}
+  - {field: result, seen: documented, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: meta_provenance, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +field container}}

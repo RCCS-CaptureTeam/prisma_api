@@ -1,0 +1,42 @@
+endpoint: /api/v2/zeopp-metrics/
+views:
+- read:
+    path: /zeopp-metrics/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: zeopp_metrics
+    filters: {material: mof}
+    row: {id: id, material: mof}
+  fields:
+  - {field: id, seen: both, key: {block: dset, group: Keys, item: id}}
+  - {field: mof, seen: both, key: {block: dset, group: Keys, item: +material}}
+  - {field: md5, seen: both, key: {block: dT, group: Extra keys, item: +structure file used}}
+  - {field: probe, seen: both, key: {block: dT, group: Extra keys, item: +probe species}}
+  - {field: scale, seen: both, key: {block: dT, group: Extra keys, item: +geometric analysis scale}}
+  - {field: pld, seen: documented, key: {block: psol, group: Pore, item: +pore diameter}}
+  - {field: Di, seen: both, key: {block: psol, group: Pore, item: +pore diameter}}
+  - {field: meta_provenance, seen: both, key: {block: dbrec, group: Schemas and catalogue metadata, item: +field container}}
+  - {field: run, seen: live, key: {block: prov, group: Computation run, item: +computation run · Computation run record}}
+  - {field: result, seen: live, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: probe_radius, seen: live, key: {block: dT, group: Extra keys, item: +probe radius}}
+  - {field: block_radius, seen: live, key: {block: dT, group: Extra keys, item: +block radius}}
+  - {field: Df, seen: live, key: {block: psol, group: Pore, item: +pore diameter}}
+  - {field: Dif, seen: live, key: {block: psol, group: Pore, item: +pore diameter}}
+  - {field: largest_included_sphere_diameter, seen: live, key: {block: psol, group: Pore, item: +pore diameter}}
+  - {field: largest_free_sphere_diameter, seen: live, key: {block: psol, group: Pore, item: +pore diameter}}
+  - {field: largest_included_sphere_diameter_along_free_sphere_path, seen: live, key: {block: psol, group: Pore, item: +pore diameter}}
+  - {field: ASA_m2_per_g, seen: live, key: {block: psol, group: Surface, item: +surface area}, unit: m2/g}
+  - {field: POAV_cm3_per_g, seen: live, key: {block: psol, group: Pore, item: pore volume}, unit: cm3/g}
+  - {field: POAV_fraction, seen: live, key: {block: psol, group: Pore, item: void fraction}}
+  - {field: Density_g_cm3, seen: live, key: {block: ppure, group: All phases, item: density}, unit: g/cm3}
+  - {field: provenance, seen: live, key: {block: dset, group: Keys, item: +provenance}}
+  - {field: run.id, seen: live, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: run.workflow, seen: live, key: {block: prov, group: Computation run, item: +workflow · Workflow id}}
+  - {field: run.step, seen: live, key: {block: prov, group: Computation run, item: +workflow step}}
+  - {field: run.attempt_number, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run attempt number}}
+  - {field: run.status, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run status}}
+  - {field: run.started_at, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run time}}
+  - {field: run.ended_at, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run time}}
+  - {field: run.provenance, seen: live, key: {block: vsrc, group: Keys, item: +modelling software}}
+  - {field: run.provenance_bundle_uri, seen: live, key: {block: prov, group: Computation run, item: +provenance bundle uri}}
+  - {field: run.provenance_bundle_sha256, seen: live, key: {block: prov, group: Computation run, item: +provenance bundle sha256}}

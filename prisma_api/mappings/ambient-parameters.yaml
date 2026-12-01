@@ -1,0 +1,21 @@
+endpoint: /api/v2/ambient-parameters/
+views:
+- read:
+    path: /ambient-parameters/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: EconomicData
+    filters: {quantity: name}
+    row: {id: id, quantity: Name, source: Reference}
+  fields:
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: Name, seen: both, key: {block: pval, group: Keys, item: +quantity}}
+  - {field: Units, seen: both, key: {block: pval, group: Keys, item: unit}}
+  - {field: Value, seen: documented, key: {block: pval, group: Keys, item: value}, unit_field: Units}
+  - {field: Description, seen: both, key: {block: shr, group: Free text and labels, item: +description}}
+  - {field: count, seen: documented, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: documented, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: created, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: updated, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: errors, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: Reference, seen: live, key: {block: vsrc, group: Keys, item: +source bibliographic id}}

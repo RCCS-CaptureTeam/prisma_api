@@ -1,0 +1,31 @@
+endpoint: /api/v2/water-kpis/
+views:
+- read:
+    path: /water-kpis/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: Water_KPIs
+    filters: {material: mof, species: molecule, origin: sim_or_exp}
+    row: {id: id, material: mof, species: molecule, origin: sim_or_exp}
+    spell:
+      origin: {theoretical: sim, experimental: exp}
+  fields:
+  - {field: id, seen: both, key: {block: dset, group: Keys, item: id}}
+  - {field: mof, seen: both, key: {block: dset, group: Keys, item: +material}}
+  - {field: molecule, seen: both, key: {block: dset, group: Keys, item: species}}
+  - {field: source, seen: both, key: {block: dset, group: Keys, item: conditions}}
+  - {field: sim_or_exp, seen: both, key: {block: dset, group: Keys, item: origin · How obtained pick (Provenance · How obtained)}}
+  - {field: good_structure, seen: both, key: {block: struct, group: Crystal, item: structure quality}}
+  - {field: water_uptake_kg_per_tCO2, seen: documented, key: {block: cond, group: Amounts and ratios, item: '+mass ratio · kg/kg · per species, reference in the Value basis'}, unit: kg/t}
+  - {field: MOF, seen: both, key: {block: dset, group: Keys, item: +material}}
+  - {field: Molecule, seen: both, key: {block: dset, group: Keys, item: species}}
+  - {field: Uptake_sat_mol_per_kg, seen: both, key: {block: qgs, group: Sorption equilibrium, item: uptake}, unit: mol/kg}
+  - {field: Henry_mol_per_kg_Pa, seen: both, key: {block: qgs, group: Sorption equilibrium, item: Henry coefficient}, unit: mol/(kg·Pa)}
+  - {field: Uptake_des_mol_per_kg, seen: both, key: {block: qgs, group: Sorption equilibrium, item: uptake}, unit: mol/kg}
+  - {field: Heat_henry_kJ_per_mol, seen: both, key: {block: qgs, group: Sorption equilibrium, item: heat of adsorption}, unit: kJ/mol}
+  - {field: Heat_des_kJ_per_mol, seen: both, key: {block: qgs, group: Sorption equilibrium, item: heat of adsorption}, unit: kJ/mol}
+  - {field: WRC, seen: both, key: {block: qgs, group: Sorption with a second species, item: +co-sorption coefficient}, unit: '1'}
+  - {field: mof_ref, seen: live, key: {block: dset, group: Keys, item: id}}
+  - {field: Uptake_CO2_bin_mol_per_kg, seen: live, key: {block: qgs, group: Sorption equilibrium, item: uptake}, unit: mol/kg}
+  - {field: Uptake_CO2_ter_mol_per_kg, seen: live, key: {block: qgs, group: Sorption equilibrium, item: uptake}, unit: mol/kg}
+  - {field: tags, seen: live, key: {block: dbrec, group: Record identity and references, item: +record reference}}

@@ -1,0 +1,33 @@
+endpoint: /api/v2/screening-summaries/
+views:
+- read:
+    path: /screening-summaries/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: ScreeningSummary
+    row: {id: id}
+  fields:
+  - {field: count, seen: both, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: documented, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: scenario_id, seen: both, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: mof, seen: documented, key: {block: mat, group: Keys, item: name}}
+  - {field: rank, seen: documented, key: {block: pstudy, group: Keys, item: +decision output · output name}}
+  - {field: total_materials, seen: live, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates screened · 1}, unit: '1'}
+  - {field: tsa_feas, seen: live, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates with result · 1 · per layer}, unit: '1'}
+  - {field: tsa_fails, seen: live, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates failed · 1 · per layer}, unit: '1'}
+  - {field: tea_feas, seen: live, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates with result · 1 · per layer}, unit: '1'}
+  - {field: tea_fails, seen: live, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates failed · 1 · per layer}, unit: '1'}
+  - {field: lca_feas, seen: live, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates with result · 1 · per layer}, unit: '1'}
+  - {field: lca_fails, seen: live, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates failed · 1 · per layer}, unit: '1'}
+  - {field: feas_utilities, seen: live, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates meeting criterion · 1 · per criterion}, unit: '1'}
+  - {field: unfeas_utilities, seen: live, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates meeting criterion · 1 · per criterion}, unit: '1'}
+  - {field: specerror, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run diagnostic count}, unit: '1'}
+  - {field: caerror, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run diagnostic count}, unit: '1'}
+  - {field: negative_cac, seen: live, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates meeting criterion · 1 · per criterion}, unit: '1'}
+  - {field: negative_specca, seen: live, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates meeting criterion · 1 · per criterion}, unit: '1'}
+  - {field: feas_pubchem, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run diagnostic count}, unit: '1'}
+  - {field: unfeas_pubchem, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run diagnostic count}, unit: '1'}
+  - {field: climate_change_gt1, seen: live, key: {block: pstudy, group: Computed screening outcome counts, item: +candidates meeting criterion · 1 · per criterion}, unit: '1'}
+  - {field: scenario, seen: live, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: tags, seen: live, key: {block: shr, group: Free text and labels, item: +tags}}

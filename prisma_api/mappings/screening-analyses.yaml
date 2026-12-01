@@ -1,0 +1,7 @@
+endpoint: /api/v2/screening-analyses/
+views:
+- fields:
+  - {field: analysis_id, seen: documented, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: case_study, seen: documented, key: {block: pstudy, group: Keys, item: scenario label}}
+  - {field: results, seen: documented, key: {block: ttea, group: Keys, item: +results}}
+  - {field: analysis.scopes, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +field container}}

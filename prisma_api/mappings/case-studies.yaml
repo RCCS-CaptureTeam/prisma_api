@@ -1,0 +1,23 @@
+endpoint: /api/v2/case-studies/
+views:
+- read:
+    path: /case-studies/
+    page: {limit: 500, offset: 0}
+    results: results
+    row: {id: id}
+  fields:
+  - {field: count, seen: both, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: documented, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: name, seen: both, key: {block: pstudy, group: Keys, item: +study label}}
+  - {field: description, seen: live, key: {block: shr, group: Free text and labels, item: +description}}
+  - {field: created_at, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: updated_at, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: screening_analyses, seen: live, key: {block: pstudy, group: 'Study purpose: pick one', item: +screening}}
+  - {field: 'screening_analyses[].id', seen: live, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: 'screening_analyses[].name', seen: live, key: {block: pstudy, group: Keys, item: scenario label}}
+  - {field: 'screening_analyses[].description', seen: live, key: {block: shr, group: Free text and labels, item: +description}}
+  - {field: 'screening_analyses[].created_at', seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: 'screening_analyses[].updated_at', seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: 'screening_analyses[].rank', seen: live, key: {block: pstudy, group: Keys, item: +decision output · output name}}
+  - {field: 'screening_analyses[].flowsheet_seed_template_id', seen: live, key: {block: sheet, group: Keys, item: +id}}

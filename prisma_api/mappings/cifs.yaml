@@ -1,0 +1,47 @@
+endpoint: /api/v2/cifs/
+views:
+- read:
+    path: /cifs/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: CIF
+    filters: {material: mof}
+    row: {id: id, material: mof}
+  fields:
+  - {field: results, seen: both, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: mof, seen: both, key: {block: mat, group: Keys, item: name}}
+  - {field: elements, seen: documented, key: {block: ppure, group: All phases, item: +species content · 1 · per species}}
+  - {field: atom_site, seen: documented, key: {block: struct, group: Crystal, item: +atomic coordinates}}
+  - {field: Content-Disposition, seen: documented, key: {block: struct, group: Keys, item: file}}
+  - {field: count, seen: live, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: offset, seen: live, key: {block: dbrec, group: Lists and pagination, item: +page position}}
+  - {field: limit, seen: live, key: {block: dbrec, group: Lists and pagination, item: +page position}}
+  - {field: id, seen: live, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: tags, seen: live, key: {block: dbrec, group: Record identity and references, item: +record label}}
+  - {field: primary, seen: live, key: {block: struct, group: Keys, item: file}}
+  - {field: filename, seen: live, key: {block: struct, group: Keys, item: file}}
+  - {field: file_url, seen: live, key: {block: struct, group: Keys, item: file}}
+  - {field: uploaded_at, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: md5, seen: live, key: {block: struct, group: Keys, item: +file checksum}}
+  - {field: sha256, seen: live, key: {block: struct, group: Keys, item: +file checksum}}
+  - {field: chemical_formula, seen: live, key: {block: ident, group: Identifiers, item: +formula}}
+  - {field: chemical_formula_descriptive, seen: live, key: {block: ident, group: Identifiers, item: +formula}}
+  - {field: chemical_formula_structural, seen: live, key: {block: ident, group: Identifiers, item: +formula}}
+  - {field: chemical_formula_sum, seen: live, key: {block: ident, group: Identifiers, item: +formula}}
+  - {field: chemical_name_common, seen: live, key: {block: ident, group: Keys, item: name}}
+  - {field: cell_formula_units_Z, seen: live, key: {block: struct, group: Crystal, item: +Z · 1}}
+  - {field: space_group_IT_number, seen: live, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: space_group_name_H_M_alt, seen: live, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: space_group_name_Hall, seen: live, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: symmetry_cell_setting, seen: live, key: {block: struct, group: Crystal, item: +crystal system}}
+  - {field: symmetry_Int_Tables_number, seen: live, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: symmetry_space_group_name, seen: live, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: symmetry_space_group_name_H_M, seen: live, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: symmetry_space_group_name_Hall, seen: live, key: {block: struct, group: Crystal, item: +space group}}
+  - {field: cell_volume, seen: live, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: cell_length_a, seen: live, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: cell_length_b, seen: live, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: cell_length_c, seen: live, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: cell_angle_alpha, seen: live, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: cell_angle_beta, seen: live, key: {block: struct, group: Crystal, item: +lattice parameters}}
+  - {field: cell_angle_gamma, seen: live, key: {block: struct, group: Crystal, item: +lattice parameters}}

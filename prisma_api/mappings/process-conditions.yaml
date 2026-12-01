@@ -1,0 +1,20 @@
+endpoint: /api/v2/process-conditions/
+views:
+- read:
+    path: /process-conditions/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: ProcessConditions
+    row: {id: id}
+  fields:
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: name, seen: both, key: {block: shr, group: Free text and labels, item: +label}}
+  - {field: type, seen: documented, key: {block: unit, group: Keys, item: +type}}
+  - {field: properties, seen: documented, key: {block: unit, group: Keys, item: +operating conditions}}
+  - {field: 'properties[].name', seen: documented, key: {block: pval, group: Keys, item: +quantity}}
+  - {field: 'properties[].value', seen: documented, key: {block: pval, group: Keys, item: value}}
+  - {field: 'properties[].units', seen: documented, key: {block: pval, group: Keys, item: unit}}
+  - {field: 'properties[].description', seen: documented, key: {block: shr, group: Free text and labels, item: +description}}
+  - {field: 'properties[].reference_name', seen: documented, key: {block: vsrc, group: Keys, item: +source bibliographic id}}
+  - {field: 'properties[].reference_doi', seen: documented, key: {block: vsrc, group: Keys, item: +source bibliographic id}}
+  - {field: conditions_type, seen: live, key: {block: unit, group: Keys, item: +type}}

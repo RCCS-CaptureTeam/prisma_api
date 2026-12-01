@@ -1,0 +1,13 @@
+endpoint: /api/v2/contactor-configurations/
+views:
+- read:
+    path: /contactor-configurations/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: ContactorConfiguration
+    row: {id: id}
+  fields:
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: name, seen: both, key: {block: unit, group: Keys, item: +equipment}}
+  - {field: type, seen: documented, key: {block: unit, group: Keys, item: +type}}
+  - {field: contactor_type, seen: live, key: {block: unit, group: Keys, item: +type}}

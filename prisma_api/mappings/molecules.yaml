@@ -1,0 +1,14 @@
+endpoint: /api/v2/molecules/
+views:
+- read:
+    path: /molecules/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: Molecule
+    filters: {material: name}
+    row: {id: id, material: name}
+  fields:
+  - {field: count, seen: both, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: both, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: id, seen: both, key: {block: mat, group: Keys, item: id}}
+  - {field: name, seen: both, key: {block: mat, group: Keys, item: name}}

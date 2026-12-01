@@ -1,0 +1,141 @@
+endpoint: /api/v2/output-kpis/
+views:
+- read:
+    path: /output-kpis/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: OutputKpi
+    filters: {material: mof}
+    row: {id: id, material: mof_name}
+  fields:
+  - {field: count, seen: both, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: documented, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: scenario_id, seen: both, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: mof_name, seen: both, key: {block: mat, group: Keys, item: name}}
+  - {field: purity, seen: both, key: {block: sflow, group: 'Composition per species: pick one', item: mole fraction · mol/mol · Conditions name (Conditions · State and composition)}, unit: '%'}
+  - {field: recovery, seen: both, key: {block: cond, group: Amounts and ratios, item: +recovery fraction · 1 · per species}, unit: '%'}
+  - {field: CAPEX_M_USD, seen: documented, key: {block: tlvl, group: Reported total of unstated level, item: +total capex · currency}}
+  - {field: LCOC_USD_per_tCO2, seen: documented, key: {block: tkpi, group: Levelised per unit of levelisation basis, item: +levelised cost · currency per unit of the quantity kind of the levelisation basis}, unit: USD/t}
+  - {field: good_structure, seen: both, key: {block: struct, group: Crystal, item: structure quality}}
+  - {field: scenario, seen: documented, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: MOF, seen: documented, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: created, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: updated, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: errors, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: working_capacity, seen: live, key: {block: pstab, group: Retained property, item: +cyclic capacity · per species}, unit: mol/kg}
+  - {field: productivity, seen: live, key: {block: cond, group: Reaction outcomes, item: +space time yield · kg/(m3·s) · per species}, unit: mol/(kg·h)}
+  - {field: spec_heat, seen: live, key: {block: cond, group: Performance indicators, item: +specific energy · J/kg · product stream in the Value basis}, unit: MJ/mol}
+  - {field: spec_cool, seen: live, key: {block: cond, group: Performance indicators, item: +specific energy · J/kg · product stream in the Value basis}, unit: MJ/mol}
+  - {field: el_energy, seen: live, key: {block: cond, group: Performance indicators, item: +specific energy · J/kg · product stream in the Value basis}, unit: MJ/mol}
+  - {field: product_out, seen: live, key: {block: sflow, group: 'Total flow: pick one', item: +molar flow rate · mol/s · Conditions name (Conditions · Flow and mixing)}, unit: mol}
+  - {field: n_out_vac, seen: live, key: {block: sflow, group: 'Total flow: pick one', item: +molar flow rate · mol/s · Conditions name (Conditions · Flow and mixing)}, unit: mol}
+  - {field: time_steps, seen: live, key: {block: cond, group: Time, item: cycle time · s}, unit: s}
+  - {field: rho_b, seen: live, key: {block: ppure, group: All phases, item: density}, unit: kg/m3}
+  - {field: vac_decay, seen: live, key: {block: step, group: Keys, item: conditions}}
+  - {field: selectivity, seen: live, key: {block: qgs, group: Sorption equilibrium, item: +selectivity}, unit: '1'}
+  - {field: alpha, seen: live, key: {block: cond, group: Amounts and ratios, item: +adsorbed zone fraction · 1 · per species}, unit: '1'}
+  - {field: spec_heat_bd, seen: live, key: {block: cond, group: Performance indicators, item: +specific energy · J/kg · product stream in the Value basis}, unit: MJ/mol}
+  - {field: spec_heat_bd.ads_heat_VAC, seen: live, key: {block: cond, group: Performance indicators, item: +specific energy · J/kg · product stream in the Value basis}, unit: MJ/mol}
+  - {field: spec_heat_bd.ads_heat_IHS, seen: live, key: {block: cond, group: Performance indicators, item: +specific energy · J/kg · product stream in the Value basis}, unit: MJ/mol}
+  - {field: spec_heat_bd.ads_heat_HS, seen: live, key: {block: cond, group: Performance indicators, item: +specific energy · J/kg · product stream in the Value basis}, unit: MJ/mol}
+  - {field: spec_heat_bd.ads_heat_H2O, seen: live, key: {block: cond, group: Performance indicators, item: +specific energy · J/kg · product stream in the Value basis}, unit: MJ/mol}
+  - {field: spec_heat_bd.sens_heat_VAC, seen: live, key: {block: cond, group: Performance indicators, item: +specific energy · J/kg · product stream in the Value basis}, unit: MJ/mol}
+  - {field: spec_heat_bd.sens_heat_IHS, seen: live, key: {block: cond, group: Performance indicators, item: +specific energy · J/kg · product stream in the Value basis}, unit: MJ/mol}
+  - {field: spec_heat_bd.sens_heat_HS, seen: live, key: {block: cond, group: Performance indicators, item: +specific energy · J/kg · product stream in the Value basis}, unit: MJ/mol}
+  - {field: capex, seen: live, key: {block: tlvl, group: 'Cost levels, from equipment up', item: total overnight cost (TOC) · currency}}
+  - {field: opex_c, seen: live, key: {block: tkpi, group: Computed lifetime present values, item: +present value of costs · currency}}
+  - {field: opex_ct, seen: live, key: {block: tkpi, group: Computed lifetime present values, item: +present value of costs · currency}}
+  - {field: opex_cts, seen: live, key: {block: tkpi, group: Computed lifetime present values, item: +present value of costs · currency}}
+  - {field: cac, seen: live, key: {block: tkpi, group: Levelised per unit of levelisation basis, item: +levelised cost · currency per unit of the quantity kind of the levelisation basis}, unit: EUR/t}
+  - {field: ccc_c, seen: live, key: {block: tkpi, group: Levelised per unit of levelisation basis, item: +levelised cost · currency per unit of the quantity kind of the levelisation basis}, unit: EUR/t}
+  - {field: ccc_ct, seen: live, key: {block: tkpi, group: Levelised per unit of levelisation basis, item: +levelised cost · currency per unit of the quantity kind of the levelisation basis}, unit: EUR/t}
+  - {field: ccc_cts, seen: live, key: {block: tkpi, group: Levelised per unit of levelisation basis, item: +levelised cost · currency per unit of the quantity kind of the levelisation basis}, unit: EUR/t}
+  - {field: lcoc, seen: live, key: {block: tkpi, group: Levelised per unit of levelisation basis, item: +levelised cost · currency per unit of the quantity kind of the levelisation basis}, unit: EUR/t}
+  - {field: lcoe, seen: live, key: {block: tkpi, group: Levelised per unit of levelisation basis, item: +levelised cost · currency per unit of the quantity kind of the levelisation basis}, unit: EUR/MWh}
+  - {field: spec_heat_tot, seen: live, key: {block: cond, group: Performance indicators, item: +specific energy · J/kg · product stream in the Value basis}, unit: MJ/kg}
+  - {field: spec_cool_tot, seen: live, key: {block: cond, group: Performance indicators, item: +specific energy · J/kg · product stream in the Value basis}, unit: MJ/kg}
+  - {field: spec_power_tot, seen: live, key: {block: cond, group: Performance indicators, item: +specific energy · J/kg · product stream in the Value basis}, unit: MJ/kg}
+  - {field: recovery_cond, seen: live, key: {block: cond, group: Amounts and ratios, item: +recovery fraction · 1 · per species}, unit: '%'}
+  - {field: recovery_transp, seen: live, key: {block: cond, group: Amounts and ratios, item: +recovery fraction · 1 · per species}, unit: '%'}
+  - {field: recovery_sink, seen: live, key: {block: cond, group: Amounts and ratios, item: +recovery fraction · 1 · per species}, unit: '%'}
+  - {field: purity_cond, seen: live, key: {block: sflow, group: 'Composition per species: pick one', item: mole fraction · mol/mol · Conditions name (Conditions · State and composition)}, unit: '%'}
+  - {field: productivity_tea, seen: live, key: {block: cond, group: Reaction outcomes, item: +space time yield · kg/(m3·s) · per species}, unit: mol/(kg·h)}
+  - {field: co2_avoided, seen: live, key: {block: lcmp, group: Keys computed by model, item: eta avoided · 1}, unit: kg/h}
+  - {field: co2_captured, seen: live, key: {block: sflow, group: 'Total flow: pick one', item: +mass flow rate · kg/s · Conditions name (Conditions · Flow and mixing)}, unit: kg/h}
+  - {field: co2_conditioned, seen: live, key: {block: sflow, group: 'Total flow: pick one', item: +mass flow rate · kg/s · Conditions name (Conditions · Flow and mixing)}, unit: kg/h}
+  - {field: co2_transported, seen: live, key: {block: sflow, group: 'Total flow: pick one', item: +mass flow rate · kg/s · Conditions name (Conditions · Flow and mixing)}, unit: kg/h}
+  - {field: co2_to_sink, seen: live, key: {block: sflow, group: 'Total flow: pick one', item: +mass flow rate · kg/s · Conditions name (Conditions · Flow and mixing)}, unit: kg/h}
+  - {field: spec_co2_emission, seen: live, key: {block: cond, group: Performance indicators, item: '+specific emission · kg/kg · per species, with an emission origin pick'}}
+  - {field: specca, seen: live, key: {block: cond, group: Performance indicators, item: +specific energy · J/kg · product stream in the Value basis}, unit: MJ/kg}
+  - {field: power_bd, seen: live, key: {block: sener, group: Keys, item: +energy rate}, unit: MW}
+  - {field: power_bd.capture_unit, seen: live, key: {block: sener, group: Keys, item: +energy rate}, unit: MW}
+  - {field: power_bd.VacuumPump, seen: live, key: {block: sener, group: Keys, item: +energy rate}, unit: MW}
+  - {field: power_bd.FanVaneAxial, seen: live, key: {block: sener, group: Keys, item: +energy rate}, unit: MW}
+  - {field: power_bd.CentrifugalCompressor, seen: live, key: {block: sener, group: Keys, item: +energy rate}, unit: MW}
+  - {field: power_bd.LiquefactionTrain, seen: live, key: {block: sener, group: Keys, item: +energy rate}, unit: MW}
+  - {field: power_bd.SteamGenerationSystem, seen: live, key: {block: sener, group: Keys, item: +energy rate}, unit: MW}
+  - {field: power_bd.WaterCoolingGenerationSystem, seen: live, key: {block: sener, group: Keys, item: +energy rate}, unit: MW}
+  - {field: heat_bd, seen: live, key: {block: sener, group: Keys, item: +energy rate}, unit: MW}
+  - {field: heat_bd.capture_unit, seen: live, key: {block: sener, group: Keys, item: +energy rate}, unit: MW}
+  - {field: cool_bd, seen: live, key: {block: sener, group: Keys, item: +energy rate}, unit: MW}
+  - {field: cool_bd.capture_unit, seen: live, key: {block: sener, group: Keys, item: +energy rate}, unit: MW}
+  - {field: cool_bd.VacuumPump, seen: live, key: {block: sener, group: Keys, item: +energy rate}, unit: MW}
+  - {field: cool_bd.GasCooler, seen: live, key: {block: sener, group: Keys, item: +energy rate}, unit: MW}
+  - {field: cool_bd.CentrifugalCompressor, seen: live, key: {block: sener, group: Keys, item: +energy rate}, unit: MW}
+  - {field: cool_bd.LiquefactionTrain, seen: live, key: {block: sener, group: Keys, item: +energy rate}, unit: MW}
+  - {field: var_opex, seen: live, key: {block: topx, group: Reported totals, item: +variable opex · currency/yr}, unit: EUR/h}
+  - {field: capex_bd, seen: live, key: {block: tlvl, group: 'Cost levels, from equipment up', item: total overnight cost (TOC) · currency}, unit: EUR}
+  - {field: capex_bd.LowPressurePackedContactor_1, seen: live, key: {block: tlvl, group: 'Cost levels, from equipment up', item: total overnight cost (TOC) · currency}, unit: EUR}
+  - {field: capex_bd.LowPressurePackedContactor_2, seen: live, key: {block: tlvl, group: 'Cost levels, from equipment up', item: total overnight cost (TOC) · currency}, unit: EUR}
+  - {field: capex_bd.Material_1, seen: live, key: {block: tcli, group: 'Capital item: pick one', item: +first fill}, unit: EUR}
+  - {field: capex_bd.Material_2, seen: live, key: {block: tcli, group: 'Capital item: pick one', item: +first fill}, unit: EUR}
+  - {field: capex_bd.VacuumPump, seen: live, key: {block: tlvl, group: 'Cost levels, from equipment up', item: total overnight cost (TOC) · currency}, unit: EUR}
+  - {field: capex_bd.FanVaneAxial, seen: live, key: {block: tlvl, group: 'Cost levels, from equipment up', item: total overnight cost (TOC) · currency}, unit: EUR}
+  - {field: capex_bd.GasCooler, seen: live, key: {block: tlvl, group: 'Cost levels, from equipment up', item: total overnight cost (TOC) · currency}, unit: EUR}
+  - {field: capex_bd.CentrifugalCompressor, seen: live, key: {block: tlvl, group: 'Cost levels, from equipment up', item: total overnight cost (TOC) · currency}, unit: EUR}
+  - {field: capex_bd.RefrigerationHeatExchanger_1, seen: live, key: {block: tlvl, group: 'Cost levels, from equipment up', item: total overnight cost (TOC) · currency}, unit: EUR}
+  - {field: capex_bd.RefrigerationHeatExchanger_2, seen: live, key: {block: tlvl, group: 'Cost levels, from equipment up', item: total overnight cost (TOC) · currency}, unit: EUR}
+  - {field: capex_bd.RefrigerationCompressor_1, seen: live, key: {block: tlvl, group: 'Cost levels, from equipment up', item: total overnight cost (TOC) · currency}, unit: EUR}
+  - {field: capex_bd.RefrigerationCompressor_2, seen: live, key: {block: tlvl, group: 'Cost levels, from equipment up', item: total overnight cost (TOC) · currency}, unit: EUR}
+  - {field: capex_bd.GenericHeatPump_1, seen: live, key: {block: tlvl, group: 'Cost levels, from equipment up', item: total overnight cost (TOC) · currency}, unit: EUR}
+  - {field: capex_bd.GenericHeatPump_2, seen: live, key: {block: tlvl, group: 'Cost levels, from equipment up', item: total overnight cost (TOC) · currency}, unit: EUR}
+  - {field: capex_bd.ForcedDraughtCoolingTower, seen: live, key: {block: tlvl, group: 'Cost levels, from equipment up', item: total overnight cost (TOC) · currency}, unit: EUR}
+  - {field: opex_bd, seen: live, key: {block: tkpi, group: Computed lifetime present values, item: variable opex NPV · currency}, unit: EUR}
+  - {field: opex_bd.Fixed, seen: live, key: {block: tkpi, group: Computed lifetime present values, item: fixed opex NPV · currency}, unit: EUR}
+  - {field: opex_bd.Electricity, seen: live, key: {block: tkpi, group: Computed lifetime present values, item: variable opex NPV · currency}, unit: EUR}
+  - {field: opex_bd.Makeup-water, seen: live, key: {block: tkpi, group: Computed lifetime present values, item: variable opex NPV · currency}, unit: EUR}
+  - {field: opex_bd.Adsorbent, seen: live, key: {block: tkpi, group: Computed lifetime present values, item: +replacement opex NPV · currency}, unit: EUR}
+  - {field: opex_bd.Transport, seen: live, key: {block: tkpi, group: Computed lifetime present values, item: variable opex NPV · currency}, unit: EUR}
+  - {field: opex_bd.Sink, seen: live, key: {block: tkpi, group: Computed lifetime present values, item: variable opex NPV · currency}, unit: EUR}
+  - {field: opex_bd.npv_CO2_to_sink, seen: live, key: {block: tkpi, group: Computed lifetime present values, item: +discounted basis quantity · unit of the quantity kind of the levelisation basis}, unit: kg}
+  - {field: power_output_ccs, seen: live, key: {block: sener, group: Keys, item: +energy rate}, unit: MW}
+  - {field: cac_approx_neg, seen: live, key: {block: tkpi, group: Levelised per unit of levelisation basis, item: +levelised cost · currency per unit of the quantity kind of the levelisation basis}, unit: EUR/t}
+  - {field: specca_approx_neg, seen: live, key: {block: cond, group: Performance indicators, item: +specific energy · J/kg · product stream in the Value basis}, unit: MJ/kg}
+  - {field: product_vol_flow_column_out, seen: live, key: {block: sflow, group: 'Total flow: pick one', item: volumetric flow rate · m3/s · Conditions name (Conditions · Flow and mixing)}, unit: m3/h}
+  - {field: climate_change, seen: live, key: {block: lef, group: Climate change and air, item: Climate Change · kg CO2-Eq}}
+  - {field: climate_change_biogenic, seen: live, key: {block: lef, group: Climate change and air, item: 'Climate Change: Biogenic · kg CO2-Eq'}}
+  - {field: climate_change_fossil, seen: live, key: {block: lef, group: Climate change and air, item: 'Climate Change: Fossil · kg CO2-Eq'}}
+  - {field: climate_change_land_use_and_land_use_change, seen: live, key: {block: lef, group: Climate change and air, item: 'Climate Change: Land Use And Land Use Change · kg CO2-Eq'}}
+  - {field: water_use, seen: live, key: {block: lef, group: 'Resources, land and water', item: Water Use · m3 world Eq deprived}}
+  - {field: energy_resources_non_renewable, seen: live, key: {block: lef, group: 'Resources, land and water', item: 'Energy Resources: Non-Renewable · MJ, net calorific value'}}
+  - {field: material_resources_metals_minerals, seen: live, key: {block: lef, group: 'Resources, land and water', item: 'Material Resources: Metals/Minerals · kg Sb-Eq'}}
+  - {field: land_use, seen: live, key: {block: lef, group: 'Resources, land and water', item: Land Use · dimensionless}}
+  - {field: acidification, seen: live, key: {block: lef, group: Acidification and eutrophication, item: Acidification · mol H+-Eq}}
+  - {field: ecotoxicity_freshwater, seen: live, key: {block: lef, group: Toxicity, item: 'Ecotoxicity: Freshwater · CTUe'}}
+  - {field: ecotoxicity_freshwater_inorganics, seen: live, key: {block: lef, group: Toxicity, item: 'Ecotoxicity: Freshwater, Inorganics · CTUe'}}
+  - {field: ecotoxicity_freshwater_organics, seen: live, key: {block: lef, group: Toxicity, item: 'Ecotoxicity: Freshwater, Organics · CTUe'}}
+  - {field: eutrophication_freshwater, seen: live, key: {block: lef, group: Acidification and eutrophication, item: 'Eutrophication: Freshwater · kg P-Eq'}}
+  - {field: eutrophication_marine, seen: live, key: {block: lef, group: Acidification and eutrophication, item: 'Eutrophication: Marine · kg N-Eq'}}
+  - {field: eutrophication_terrestrial, seen: live, key: {block: lef, group: Acidification and eutrophication, item: 'Eutrophication: Terrestrial · mol N-Eq'}}
+  - {field: human_toxicity_carcinogenic, seen: live, key: {block: lef, group: Toxicity, item: 'Human Toxicity: Carcinogenic · CTUh'}}
+  - {field: human_toxicity_carcinogenic_inorganics, seen: live, key: {block: lef, group: Toxicity, item: 'Human Toxicity: Carcinogenic, Inorganics · CTUh'}}
+  - {field: human_toxicity_carcinogenic_organics, seen: live, key: {block: lef, group: Toxicity, item: 'Human Toxicity: Carcinogenic, Organics · CTUh'}}
+  - {field: human_toxicity_noncarcinogenic, seen: live, key: {block: lef, group: Toxicity, item: 'Human Toxicity: Non-Carcinogenic · CTUh'}}
+  - {field: human_toxicity_noncarcinogenic_inorganics, seen: live, key: {block: lef, group: Toxicity, item: 'Human Toxicity: Non-Carcinogenic, Inorganics · CTUh'}}
+  - {field: human_toxicity_noncarcinogenic_organics, seen: live, key: {block: lef, group: Toxicity, item: 'Human Toxicity: Non-Carcinogenic, Organics · CTUh'}}
+  - {field: particulate_matter_formation, seen: live, key: {block: lef, group: Climate change and air, item: Particulate Matter Formation · disease incidence}}
+  - {field: ozone_depletion, seen: live, key: {block: lef, group: Climate change and air, item: Ozone Depletion · kg CFC-11-Eq}}
+  - {field: photochemical_oxidant_formation_human_health, seen: live, key: {block: lef, group: Climate change and air, item: 'Photochemical Oxidant Formation: Human Health · kg NMVOC-Eq'}}
+  - {field: ionising_radiation_human_health, seen: live, key: {block: lef, group: Climate change and air, item: 'Ionising Radiation: Human Health · kBq U235-Eq'}}
+  - {field: climate_change_capture_plant_boundary, seen: live, key: {block: lef, group: Climate change and air, item: Climate Change · kg CO2-Eq}}

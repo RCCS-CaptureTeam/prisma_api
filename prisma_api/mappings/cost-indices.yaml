@@ -1,0 +1,17 @@
+endpoint: /api/v2/cost-indices/
+views:
+- read:
+    path: /cost-indices/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: Cost_Indices
+    filters: {price_year: year}
+    row: {id: id, price_year: Year}
+  fields:
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: year, seen: documented, key: {block: tpb, group: Keys, item: price year · calendar year; a period is its low and high}}
+  - {field: index, seen: documented, key: {block: tesc, group: Cost year and currency, item: +cost index value from · 1}}
+  - {field: Year, seen: live, key: {block: tpb, group: Keys, item: price year · calendar year; a period is its low and high}}
+  - {field: HIPC, seen: live, key: {block: tesc, group: Cost year and currency, item: +cost index value from · 1}}
+  - {field: CEPCI, seen: live, key: {block: tesc, group: Cost year and currency, item: +cost index value from · 1}}
+  - {field: UStoEUR_FX, seen: live, key: {block: tesc, group: Cost year and currency, item: +exchange rate · 1}}

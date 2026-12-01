@@ -1,0 +1,11 @@
+{
+  "derived": "each field keeps field, seen, key, unit, unit_field; the read sections are written in prisma_api",
+  "repository": "at404at/PrISMa-Platform-v2",
+  "branch": "reinaldo/ontology",
+  "commit": "eed1fe8a602dc9fc8198b2ff2c07eb475a3d7617",
+  "folder": "src/ontology",
+  "mapping_files": 55,
+  "mapped_fields": 1081,
+  "items": 3432,
+  "items_csv": "rows with kind=item of csv/tree/*.csv; columns path,group,key,unit_or_hint,key_alias,block_code; group without its ': pick one' or ': pick any' ending"
+}

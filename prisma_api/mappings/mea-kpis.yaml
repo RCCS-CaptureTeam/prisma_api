@@ -1,0 +1,21 @@
+endpoint: /api/v2/mea-kpis/
+views:
+- read:
+    path: /mea-kpis/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: MEA_KPI
+    filters: {quantity: name}
+    row: {id: id, quantity: Name, source: reference_name}
+  fields:
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: name, seen: documented, key: {block: pval, group: Keys, item: +quantity}}
+  - {field: category, seen: documented, key: {block: tlev, group: Keys, item: +boundary configuration}}
+  - {field: Name, seen: live, key: {block: pval, group: Keys, item: +quantity}}
+  - {field: Category, seen: live, key: {block: tlev, group: Keys, item: +boundary configuration}}
+  - {field: Value, seen: live, key: {block: pval, group: Keys, item: value}, unit_field: Units}
+  - {field: Units, seen: live, key: {block: pval, group: Keys, item: unit}}
+  - {field: LowerLimit, seen: live, key: {block: pval, group: Keys, item: low}, unit_field: Units}
+  - {field: UpperLimit, seen: live, key: {block: pval, group: Keys, item: high}, unit_field: Units}
+  - {field: reference_name, seen: live, key: {block: vsrc, group: Keys, item: +source bibliographic id}}
+  - {field: Description, seen: live, key: {block: shr, group: Free text and labels, item: +description}}

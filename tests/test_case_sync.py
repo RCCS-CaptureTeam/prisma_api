@@ -2,6 +2,7 @@
 import copy
 import hashlib
 import json
+import re
 
 import pytest
 import requests
@@ -9,6 +10,7 @@ import responses as resp_lib
 
 from prisma_api import PrismaAPIv2, PrismaConflictError
 from prisma_api import case_sync as cs
+from tests.test_data_access import API, DENSITY, PRICE, SPEC, fld, use_folder
 
 BASE = "https://prisma-platform.org/api/v2/study-builds/"
 
@@ -367,3 +369,317 @@ def test_exactly_one_design(api):
         api.create_study_build()
     with pytest.raises(ValueError):
         api.create_study_build(graph=graph(), state={})
+
+
+# ── resolve: $data / $request inputs ─────────────────────────────────────────
+
+ZEOPP = {"endpoint": "/api/v2/carbon-zeopp/", "group": "science", "views": [{
+    "server_status": "live record", "paths": ["/api/v2/carbon-zeopp/"],
+    "read": {"path": "/carbon-zeopp/", "results": "results", "table": "Carbon_ZeoPP",
+             "filters": {"material": "mof"}, "row": {"id": "id", "material": "mof"}},
+    "blocks": ["dset", "ppure"],
+    "fields": [fld("id", "dset", "Keys", "id"), fld("mof", "dset", "Keys", "+material"),
+               fld("Density_g_per_cm3", "ppure", "All phases", "density", unit="g/cm3")]}]}
+PRICES = {"endpoint": "/api/v2/region-costs/", "group": "tea_lca", "views": [{
+    "server_status": "live record", "paths": ["/api/v2/region-costs/"],
+    "read": {"path": "/region-costs/", "results": "results", "row": {"id": "id", "price_year": "Year"}},
+    "blocks": ["tprc", "tpb", "pval"],
+    "fields": [fld("Value", "tprc", "Keys", "price", unit_field="Units"), fld("Units", "pval", "Keys", "unit"),
+               fld("Year", "tpb", "Keys", "price year · calendar year; a period is its low and high")]}]}
+
+
+@pytest.fixture
+def ref_maps(tmp_path, monkeypatch):
+    use_folder(monkeypatch, tmp_path / "mappings", {"carbon-zeopp.yaml": ZEOPP, "region-costs.yaml": PRICES})
+
+
+def ref_doc():
+    doc = graph()
+    doc["graph"]["nodes"][0]["config"]["cepci"] = {"$request": SPEC}
+    doc["graph"]["nodes"][1]["config"] = {
+        "rho": {"$data": DENSITY, "material": "LAGNAK"},
+        "sorbent": {"$data": "/material/property", "name": "LAGNAK", "binding": "sorbent", "override": {"cp": 0.9}}}
+    return doc
+
+
+@pytest.fixture
+def ref_case(tmp_path):
+    folder = tmp_path / "cases" / "dac_ref"
+    folder.mkdir(parents=True)
+    (folder / "bindings.yaml").write_text(f"sorbent:\n  rho: {{key: '{DENSITY}', unit: kg/m3}}\n", encoding="utf-8")
+    path = folder / "dac_ref.json"
+    path.write_text(json.dumps(ref_doc(), indent=2) + "\n")
+    return path
+
+
+# prisma_api.init of the command line gives the test client
+@pytest.fixture
+def cli_api(api, monkeypatch):
+    class Api:
+        v2 = api
+
+    def init(local_dev=False):
+        print("prisma_api: connected to PRODUCTION API")
+        return Api
+    monkeypatch.setattr("prisma_api.init", init)
+
+
+def add_cloud(density=1.2, cepci=800.0, **row):
+    resp_lib.add(resp_lib.GET, f"{API}/cost-indices/", json={"results": [{"year": 2024, "CEPCI": cepci}]},
+                 match=[resp_lib.matchers.query_param_matcher({"year": "2024"})])
+    resp_lib.add(resp_lib.GET, f"{API}/carbon-zeopp/", json={"results": [{"id": 1, "mof": "LAGNAK", "Density_g_per_cm3": density, **row}]},
+                 match=[resp_lib.matchers.query_param_matcher({"mof": "LAGNAK"})])
+    resp_lib.add(resp_lib.GET, f"{API}/table-timestamps/", json={"timestamps": {"Carbon_ZeoPP": "2026-11-01T10:00:00Z"}})
+
+
+@resp_lib.activate
+def test_resolve_writes_the_resolved_case_and_the_lock(ref_maps, ref_case, api, tmp_path):
+    add_cloud()
+    lock = cs.resolve(api, ref_case, ref_case.with_name("bindings.yaml"))
+    resolved_path = ref_case.with_name("dac_ref" + cs.RESOLVED_SUFFIX)
+    lock_path = ref_case.with_name("dac_ref" + cs.LOCK_SUFFIX)
+    resolved = json.loads(resolved_path.read_text())
+    assert resolved_path.read_text() == json.dumps(resolved, indent=2) + "\n"
+    assert lock_path.read_text() == json.dumps(lock, indent=2) + "\n"
+    assert resolved["graph"]["nodes"][0]["config"] == {"hours_per_year": 8500, "cepci": 800.0}
+    cfg = resolved["graph"]["nodes"][1]["config"]
+    assert cfg["rho"] == 1.2 and cfg["sorbent"] == {"rho": pytest.approx(1200.0), "cp": 0.9}
+    assert [r["path"] for r in lock["references"]] == [
+        "/graph/nodes/0/config/cepci", "/graph/nodes/1/config/rho", "/graph/nodes/1/config/sorbent"]
+    assert lock["references"][1]["rows"][0]["table_timestamp"] == "2026-11-01T10:00:00Z"
+    assert json.loads(ref_case.read_text()) == ref_doc()
+    out = tmp_path / "out"
+    cs.resolve(api, ref_case, {"sorbent": {"rho": DENSITY}}, out=out)
+    assert json.loads((out / "dac_ref.resolved.json").read_text())["graph"]["nodes"][1]["config"]["sorbent"] == {
+        "rho": 1.2, "cp": 0.9}
+    assert (out / "dac_ref.lock.json").is_file()
+
+
+@resp_lib.activate
+def test_lock_changes_lists_changed_values_and_rows(ref_maps, ref_case, api):
+    with pytest.raises(cs.SyncError, match="no lock file"):
+        cs.lock_changes(api, ref_case, ref_case.with_name("bindings.yaml"))
+    add_cloud()
+    cs.resolve(api, ref_case, ref_case.with_name("bindings.yaml"))
+    lock_path = ref_case.with_name("dac_ref.lock.json")
+    before = lock_path.read_text(), ref_case.with_name("dac_ref.resolved.json").read_text()
+    assert cs.lock_changes(api, ref_case, ref_case.with_name("bindings.yaml")) == []
+    resp_lib.reset()
+    add_cloud(density=1.3)
+    changes = cs.lock_changes(api, ref_case, ref_case.with_name("bindings.yaml"))
+    assert [c["path"] for c in changes] == ["/graph/nodes/1/config/rho", "/graph/nodes/1/config/sorbent"]
+    assert (changes[0]["was"]["value"], changes[0]["now"]["value"]) == (1.2, 1.3)
+    assert changes[0]["was"]["hashes"] != changes[0]["now"]["hashes"]
+    assert (lock_path.read_text(), ref_case.with_name("dac_ref.resolved.json").read_text()) == before
+
+
+@resp_lib.activate
+def test_cli_resolve_and_check(ref_maps, ref_case, cli_api, capsys):
+    binding = str(ref_case.with_name("bindings.yaml"))
+    add_cloud()
+    assert cs.main(["resolve", str(ref_case), "--binding", binding]) == 0
+    out = capsys.readouterr().out
+    assert "dac_ref.resolved.json" in out and "dac_ref.lock.json" in out and "references: 3" in out
+    assert cs.main(["resolve", str(ref_case), "--binding", binding, "--check"]) == 0
+    assert "in step with the lock" in capsys.readouterr().out
+    resp_lib.reset()
+    add_cloud(cepci=810.0)
+    assert cs.main(["resolve", str(ref_case), "--binding", binding, "--check"]) == 1
+    assert "/graph/nodes/0/config/cepci: 800.0 -> 810.0" in capsys.readouterr().out
+    assert cs.main(["resolve", str(ref_case), "--binding", binding, "--check", "--json"]) == 1
+    assert json.loads(capsys.readouterr().out)[0]["now"]["value"] == 810.0
+    assert cs.main(["resolve", str(ref_case), "--json"]) == 2
+    assert "binding 'sorbent' is not in the bindings" in capsys.readouterr().err
+
+
+@resp_lib.activate
+def test_lock_changes_lists_a_row_change_with_the_same_value(ref_maps, ref_case, api, cli_api, capsys):
+    binding = ref_case.with_name("bindings.yaml")
+    add_cloud()
+    cs.resolve(api, ref_case, binding)
+    resp_lib.reset()
+    add_cloud(Round=2)
+    assert cs.main(["resolve", str(ref_case), "--binding", str(binding), "--check"]) == 1
+    out = capsys.readouterr().out
+    assert "/graph/nodes/1/config/rho: 1.2 -> 1.2 (rows changed)" in out and "/graph/nodes/1/config/sorbent: " in out
+
+
+@resp_lib.activate
+def test_a_case_without_references_resolves_to_an_empty_lock(api, tmp_path):
+    path = tmp_path / "plain.json"
+    path.write_text(json.dumps(graph(), indent=2) + "\n")
+    assert cs.resolve(api, path)["references"] == []
+    assert json.loads(path.with_name("plain.resolved.json").read_text()) == graph()
+    assert cs.lock_changes(api, path) == []
+
+
+def test_a_file_that_is_not_a_lock_is_a_sync_error(api, cli_api, tmp_path, capsys):
+    path = tmp_path / "bad.json"
+    path.write_text(json.dumps(graph()) + "\n")
+    for text in ("[]", '{"references": [{"value": 1}]}', '{"references": 3}',
+                 '{"references": [{"path": "/a", "binding": {}, "reference": {"$data": "/b"}}]}'):
+        path.with_name("bad.lock.json").write_text(text)
+        with pytest.raises(cs.SyncError, match="is not a lock file"):
+            cs.lock_changes(api, path)
+        assert cs.main(["resolve", str(path), "--check"]) == 2
+        assert "is not a lock file" in capsys.readouterr().err
+        assert cs.main(["resolve", str(path)]) == 2
+        assert "is not a lock file" in capsys.readouterr().err
+
+
+def test_a_file_that_cannot_be_written_is_a_sync_error(tmp_path, monkeypatch):
+    path = tmp_path / "x.lock.json"
+    path.write_text("{}")
+
+    def locked(self, target):
+        raise PermissionError("Access is denied")
+    monkeypatch.setattr(cs.Path, "replace", locked)
+    with pytest.raises(cs.SyncError, match="cannot write"):
+        cs._write_json(path, {"a": 2})
+    assert [p.name for p in tmp_path.iterdir()] == ["x.lock.json"]
+
+
+def test_a_folder_that_cannot_be_made_is_a_sync_error(tmp_path):
+    (tmp_path / "file").write_text("")
+    with pytest.raises(cs.SyncError, match="cannot write"):
+        cs._write_json(tmp_path / "file" / "sub" / "x.lock.json", {"a": 2})
+
+
+def files_of(folder):
+    return {p.name: (p.read_bytes(), p.stat().st_mtime_ns) for p in sorted(folder.iterdir())}
+
+
+def edit_case(path, hours):
+    doc = json.loads(path.read_text())
+    doc["graph"]["nodes"][0]["config"]["hours_per_year"] = hours
+    path.write_text(json.dumps(doc, indent=2) + "\n")
+
+
+@resp_lib.activate
+def test_load_resolved_needs_the_lock_in_step(ref_maps, ref_case, api, tmp_path):
+    plain = tmp_path / "plain.json"
+    plain.write_text(json.dumps(graph()) + "\n")
+    assert cs.load_resolved(plain) == graph()
+    plain.write_text(json.dumps({**graph(), "study": {"note": {"$data": DENSITY}}}) + "\n")
+    assert cs.load_resolved(plain) == {**graph(), "study": {"note": {"$data": DENSITY}}}
+    with pytest.raises(cs.SyncError, match=re.escape(f"run prisma-case resolve {ref_case}")):
+        cs.load_resolved(ref_case)
+    add_cloud()
+    cs.resolve(api, ref_case, ref_case.with_name("bindings.yaml"))
+    resolved_path = ref_case.with_name("dac_ref.resolved.json")
+    text = resolved_path.read_text()
+    assert cs.load_resolved(ref_case) == json.loads(text)
+    resolved_path.write_text(text.replace("800.0", "801.0"))
+    with pytest.raises(cs.SyncError, match="is not in step"):
+        cs.load_resolved(ref_case)
+    resolved_path.write_text(text)
+    edit_case(ref_case, 8000)
+    with pytest.raises(cs.SyncError, match="is not in step"):
+        cs.load_resolved(ref_case)
+
+
+@resp_lib.activate
+def test_resolve_in_step_sends_no_request_and_writes_nothing(ref_maps, ref_case, api):
+    binding = ref_case.with_name("bindings.yaml")
+    add_cloud()
+    lock = cs.resolve(api, ref_case, binding)
+    assert not list(ref_case.parent.glob("*.tmp"))
+    before = files_of(ref_case.parent)
+    resp_lib.reset()
+    assert cs.resolve(None, ref_case, binding) == lock
+    assert len(resp_lib.calls) == 0 and files_of(ref_case.parent) == before
+
+
+@resp_lib.activate
+def test_resolve_after_a_case_edit_stops_at_a_cloud_change_until_upgrade(ref_maps, ref_case, api):
+    binding = ref_case.with_name("bindings.yaml")
+    add_cloud()
+    cs.resolve(api, ref_case, binding)
+    edit_case(ref_case, 8000)
+    before = files_of(ref_case.parent)
+    resp_lib.reset()
+    add_cloud(density=1.3)
+    with pytest.raises(cs.LockChanged, match="--upgrade") as err:
+        cs.resolve(api, ref_case, binding)
+    assert [(c["path"], c["cause"]) for c in err.value.changes] == [
+        ("/graph/nodes/1/config/rho", "cloud"), ("/graph/nodes/1/config/sorbent", "cloud"), ("", "case")]
+    assert files_of(ref_case.parent) == before
+    lock = cs.resolve(api, ref_case, binding, upgrade=True)
+    assert lock["references"][1]["value"] == 1.3
+    assert json.loads(ref_case.with_name("dac_ref.lock.json").read_text()) == lock
+    assert cs.load_resolved(ref_case)["graph"]["nodes"][1]["config"]["rho"] == 1.3
+
+
+@resp_lib.activate
+def test_a_case_edit_without_a_cloud_change_is_written(ref_maps, ref_case, api):
+    binding = ref_case.with_name("bindings.yaml")
+    add_cloud()
+    cs.resolve(api, ref_case, binding)
+    edit_case(ref_case, 8000)
+    assert cs.lock_changes(api, ref_case, binding) == [{"path": "", "cause": "case", "was": None, "now": None}]
+    cs.resolve(api, ref_case, binding)
+    assert cs.load_resolved(ref_case)["graph"]["nodes"][0]["config"]["hours_per_year"] == 8000
+
+
+@resp_lib.activate
+def test_a_binding_table_change_has_the_cause_case(ref_maps, ref_case, api):
+    add_cloud()
+    cs.resolve(api, ref_case, ref_case.with_name("bindings.yaml"))
+    changes = cs.lock_changes(api, ref_case, {"sorbent": {"rho": DENSITY}})
+    assert [(c["path"], c["cause"]) for c in changes] == [("/graph/nodes/1/config/sorbent", "case")]
+    assert cs.resolve(api, ref_case, {"sorbent": {"rho": DENSITY}})["references"][2]["binding"] == {"rho": DENSITY}
+
+
+@resp_lib.activate
+def test_a_study_filter_change_has_the_cause_case(ref_maps, api, tmp_path):
+    doc = graph()
+    doc["graph"]["nodes"][0]["config"]["price"] = {"$data": PRICE}
+    doc["study"] = {"price_year": 2030}
+    path = tmp_path / "priced.json"
+    path.write_text(json.dumps(doc) + "\n")
+    resp_lib.add(resp_lib.GET, f"{API}/region-costs/", json={"results": [
+        {"id": 1, "Value": 0.18, "Units": "GBP/kWh", "Year": 2030}, {"id": 2, "Value": 0.25, "Units": "GBP/kWh", "Year": 2040}]})
+    assert cs.resolve(api, path)["references"][0]["value"] == 0.18
+    doc["study"]["price_year"] = 2040
+    path.write_text(json.dumps(doc) + "\n")
+    changes = cs.lock_changes(api, path)
+    assert [(c["path"], c["cause"], c["was"]["value"], c["now"]["value"]) for c in changes] == [
+        ("/graph/nodes/0/config/price", "case", 0.18, 0.25)]
+    assert cs.resolve(api, path)["references"][0]["value"] == 0.25
+
+
+@resp_lib.activate
+def test_cli_resolve_connects_only_to_send_a_request(ref_maps, ref_case, cli_api, monkeypatch, capsys):
+    def no_init(local_dev=False):
+        raise AssertionError("an in-step resolve connected")
+    binding = str(ref_case.with_name("bindings.yaml"))
+    add_cloud()
+    assert cs.main(["resolve", str(ref_case), "--binding", binding, "--json"]) == 0
+    out = capsys.readouterr()
+    assert json.loads(out.out)["references"] == 3 and "connected" in out.err
+    monkeypatch.setattr("prisma_api.init", no_init)
+    assert cs.main(["resolve", str(ref_case), "--binding", binding, "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["references"] == 3
+
+
+@resp_lib.activate
+def test_cli_resolve_exit_codes(ref_maps, ref_case, cli_api, capsys):
+    binding = str(ref_case.with_name("bindings.yaml"))
+    add_cloud()
+    assert cs.main(["resolve", str(ref_case), "--binding", binding]) == 0
+    capsys.readouterr()
+    edit_case(ref_case, 8000)
+    resp_lib.reset()
+    add_cloud(density=1.3)
+    assert cs.main(["resolve", str(ref_case), "--binding", binding]) == 1
+    out = capsys.readouterr()
+    assert "  cloud: /graph/nodes/1/config/rho: 1.2 -> 1.3" in out.out
+    assert "  case: the case changed outside its references" in out.out and "--upgrade" in out.err
+    assert cs.main(["resolve", str(ref_case), "--binding", binding, "--upgrade"]) == 0
+    resp_lib.reset()
+    resp_lib.add(resp_lib.GET, f"{API}/cost-indices/", status=500)
+    assert cs.main(["resolve", str(ref_case), "--binding", binding, "--upgrade"]) == 2
+    assert "500 Server Error" in capsys.readouterr().err
+    resp_lib.reset()
+    assert cs.main(["resolve", str(ref_case), "--binding", binding, "--check"]) == 2
+    assert "Connection refused" in capsys.readouterr().err

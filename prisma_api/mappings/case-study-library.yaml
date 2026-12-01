@@ -1,0 +1,65 @@
+endpoint: /api/v2/case-study-library/
+views:
+- fields:
+  - {field: _schema, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +schema identifier}}
+  - {field: references, seen: documented, key: {block: vsrc, group: Keys, item: +source bibliographic id}}
+  - {field: economic_data, seen: documented, key: {block: pbnd, group: Plant keys now boundary streams, item: ambient_conditions → state and composition of the air fed}}
+  - {field: sources, seen: documented, key: {block: pbnd, group: Plant keys now boundary streams, item: 'co2_source → feed stream: material + state'}}
+  - {field: sinks, seen: documented, key: {block: pbnd, group: Plant keys now boundary streams, item: sink → product stream to the storage system}}
+  - {field: regions, seen: documented, key: {block: pspec, group: Keys, item: +location · Location record id (Price basis · Location record)}}
+  - {field: utilities, seen: documented, key: {block: linv, group: Keys, item: +background supplies · Background supply records}}
+  - {field: subsystems, seen: documented, key: {block: lca, group: Keys, item: +systems · system ids}}
+  - {field: transport_scenarios, seen: documented, key: {block: ltrn, group: Keys, item: +transport mode}}
+  - {field: transports, seen: documented, key: {block: ltrn, group: Keys, item: +transport mode}}
+  - {field: process_conditions, seen: documented, key: {block: unit, group: Keys, item: +operating conditions}}
+  - {field: contactor_configurations, seen: documented, key: {block: unit, group: Keys, item: +design parameters}}
+  - {field: process_configurations, seen: documented, key: {block: unit, group: Keys, item: +steps}}
+  - {field: equipment, seen: documented, key: {block: unit, group: Keys, item: +equipment}}
+  - {field: cost_indices, seen: documented, key: {block: tesc, group: Keys, item: cost index name · picked from the cost index lists below}}
+  - {field: constants, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +field container}}
+  - {field: mea, seen: documented, key: {block: lca, group: Target type per system, item: benchmark}}
+  - {field: mea_kpis, seen: documented, key: {block: tlev, group: Keys, item: +comparator · system id or scenario_label}}
+  - {field: case_studies, seen: documented, key: {block: pstudy, group: Keys, item: scenario label}}
+  - {field: package, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +field container}}
+  - {field: package.name, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +sync source}}
+  - {field: package.git_repo, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +sync source}}
+  - {field: package.git_commit, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +sync source}}
+  - {field: package.base_commit, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +sync source}}
+  - {field: complete, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write flag}}
+  - {field: deleted_source_files, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}
+  - {field: natural_key, seen: documented, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: fields, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +field container}}
+  - {field: dry_run, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write flag}}
+  - {field: counts, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: 'case_studies[].missing_links', seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: 'case_studies[].source_file', seen: documented, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: renamed, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}
+  - {field: stale_records, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}
+  - {field: absent_records, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}
+  - {field: m2m_links_changed, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: property_sets_replaced, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: owned_row_sets_replaced, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: commit_links_created, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: sync_run, seen: documented, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: errors, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: error, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: detail, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: requests, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}
+  - {field: requests_planned, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}
+  - {field: sync_runs, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}
+  - {field: failed_request, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: count, seen: documented, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: documented, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: id, seen: documented, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: status, seen: documented, key: {block: dbrec, group: Runs and timestamps, item: +run status}}
+  - {field: package_name, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +sync source}}
+  - {field: git_repo, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +sync source}}
+  - {field: git_commit, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +sync source}}
+  - {field: base_commit, seen: documented, key: {block: dbrec, group: Stored files and sync sources, item: +sync source}}
+  - {field: started_at, seen: documented, key: {block: dbrec, group: Runs and timestamps, item: +run time}}
+  - {field: finished_at, seen: documented, key: {block: dbrec, group: Runs and timestamps, item: +run time}}
+  - {field: created_by, seen: documented, key: {block: dbrec, group: Record identity and references, item: +record author}}
+  - {field: summary, seen: documented, key: {block: shr, group: Free text and labels, item: +description}}
+  - {field: model, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +database table name}}
+  - {field: label, seen: documented, key: {block: dbrec, group: Record identity and references, item: +record label}}
+  - {field: paths, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}

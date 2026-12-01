@@ -416,6 +416,59 @@ class PrismaAPIv2:
 
         return payload
 
+    # ── Data access by ontology item ──────────────────────────────────────────
+
+    def get(self, path: str, params: dict | None = None) -> Any:
+        """GET of any path below ``/api/v2``.
+
+        Args:
+            path: path below ``/api/v2``, such as ``/carbon-zeopp/``.
+            params: query parameters.
+
+        Returns:
+            The raw JSON of the response.
+
+        Raises:
+            requests.HTTPError: the server answers with an error status.
+        """
+        return self._get(path, params)
+
+    def list_values(self, key: str, *, unit: str | None = None, **filters) -> list[dict]:
+        """Value rows of one ontology item from every readable endpoint that maps it.
+
+        Args:
+            key: item address, such as ``/material/property/pure#density``.
+            unit: unit to convert each value to; None keeps the stated unit.
+            **filters: names of ``prisma_api.data_access.FILTERS``.
+
+        Returns:
+            One value row per record and matching field.
+
+        Raises:
+            prisma_api.data_access.DataAccessError: see ``prisma_api.data_access.list_values``.
+        """
+        from prisma_api import data_access
+
+        return data_access.list_values(self, key, unit=unit, **filters)
+
+    def resolve(self, reference: dict, study: dict | None = None, binding: dict | None = None):
+        """Value of one ``$data`` or ``$request`` reference.
+
+        Args:
+            reference: ``$data`` or ``$request`` reference.
+            study: study values used as filters where the reference states none.
+            binding: ``{<model field>: <item address> | {...}}`` for a block reference.
+
+        Returns:
+            ``prisma_api.data_access.Resolved(value, rows)``.
+
+        Raises:
+            prisma_api.data_access.DataAccessError: see ``prisma_api.data_access.resolve``.
+        """
+        from prisma_api import data_access
+
+        return data_access.resolve(self, reference, study=study, binding=binding)
+
     # ── Health ────────────────────────────────────────────────────────────────
 
     def health(self) -> dict:

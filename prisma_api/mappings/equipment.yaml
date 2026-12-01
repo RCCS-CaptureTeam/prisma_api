@@ -1,0 +1,34 @@
+endpoint: /api/v2/equipment/
+views:
+- read:
+    path: /equipment/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: Equipment
+    row: {id: id}
+  fields:
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: name, seen: both, key: {block: unit, group: Keys, item: +equipment}}
+  - {field: group, seen: both, key: {block: tcor, group: Keys, item: unit type}}
+  - {field: performance, seen: live, key: {block: unit, group: Keys, item: '+performance model coefficients · name, Value'}}
+  - {field: weight, seen: live, key: {block: unit, group: Keys, item: '+weight correlation coefficients · name, Value'}}
+  - {field: cost, seen: live, key: {block: tcor, group: Keys, item: coefficients}}
+  - {field: design_params, seen: live, key: {block: unit, group: Keys, item: +design parameters}}
+  - {field: performance.a0, seen: live, key: {block: unit, group: Keys, item: '+performance model coefficients · name, Value'}, unit: MW}
+  - {field: performance.a1, seen: live, key: {block: unit, group: Keys, item: '+performance model coefficients · name, Value'}, unit: MW/K}
+  - {field: performance.a2, seen: live, key: {block: unit, group: Keys, item: '+performance model coefficients · name, Value'}, unit: '1'}
+  - {field: performance.a3, seen: live, key: {block: unit, group: Keys, item: '+performance model coefficients · name, Value'}, unit: 1/K}
+  - {field: performance.aL, seen: live, key: {block: unit, group: Keys, item: '+performance model coefficients · name, Value'}, unit: '1'}
+  - {field: performance.atotal, seen: live, key: {block: unit, group: Keys, item: '+performance model coefficients · name, Value'}}
+  - {field: performance.bL, seen: live, key: {block: unit, group: Keys, item: '+performance model coefficients · name, Value'}, unit: 1/K}
+  - {field: performance.btotal, seen: live, key: {block: unit, group: Keys, item: '+performance model coefficients · name, Value'}}
+  - {field: 'design_params[].id', seen: live, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: 'design_params[].key', seen: live, key: {block: tcor, group: Keys, item: size variable}}
+  - {field: 'design_params[].name', seen: live, key: {block: pval, group: Keys, item: +quantity}}
+  - {field: 'design_params[].units', seen: live, key: {block: pval, group: Keys, item: unit}}
+  - {field: 'design_params[].lower_limit', seen: live, key: {block: pval, group: Keys, item: low}, unit_field: 'design_params[].units'}
+  - {field: 'design_params[].upper_limit', seen: live, key: {block: pval, group: Keys, item: high}, unit_field: 'design_params[].units'}
+  - {field: 'design_params[].fixed', seen: live, key: {block: pval, group: Status, item: provided}}
+  - {field: 'design_params[].in_cost', seen: live, key: {block: tcor, group: Keys, item: size variable}}
+  - {field: 'design_params[].in_design', seen: live, key: {block: unit, group: Keys, item: +design parameters}}
+  - {field: 'design_params[].reference', seen: live, key: {block: vsrc, group: Keys, item: +source bibliographic id}}

@@ -1,0 +1,61 @@
+endpoint: /api/v2/mofchecker/
+views:
+- read:
+    path: /mofchecker/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: mofchecker
+    filters: {material: structure}
+    row: {id: id, material: structure.name}
+  fields:
+  - {field: count, seen: both, key: {block: dbrec, group: Lists and pagination, item: +record count}}
+  - {field: results, seen: both, key: {block: dbrec, group: Lists and pagination, item: +page of records}}
+  - {field: id, seen: both, key: {block: dbrec, group: Record identity and references, item: +row identifier}}
+  - {field: structure, seen: both, key: {block: dset, group: Keys, item: +material}}
+  - {field: md5, seen: both, key: {block: struct, group: Keys, item: +file checksum}}
+  - {field: is_mof, seen: both, key: {block: ident, group: Material class, item: MOF}}
+  - {field: MOFQ, seen: both, key: {block: ident, group: Material class, item: MOF}}
+  - {field: positive_charge_from_linkers, seen: both, key: {block: struct, group: Molecule, item: +charge}}
+  - {field: negative_charge_from_linkers, seen: both, key: {block: struct, group: Molecule, item: +charge}}
+  - {field: linker_formal_charge, seen: both, key: {block: struct, group: Molecule, item: +charge}}
+  - {field: implied_metal_oxidation_sum, seen: both, key: {block: struct, group: Framework, item: +implied metal oxidation state sum · 1}}
+  - {field: implied_metal_oxidation_per_metal, seen: both, key: {block: struct, group: Framework, item: +implied metal oxidation state per metal · 1}}
+  - {field: formal_charge_plausible, seen: both, key: {block: struct, group: Framework, item: +formal charges plausible}}
+  - {field: formal_charge_reason, seen: both, key: {block: struct, group: Keys, item: +structure check reason · per check}}
+  - {field: has_high_charges, seen: both, key: {block: struct, group: Framework, item: +has high charges}}
+  - {field: cif_net_atom_site_charge, seen: both, key: {block: struct, group: Crystal, item: +atomic partial charges}}
+  - {field: cif_charge_neutral, seen: both, key: {block: struct, group: Crystal, item: +charge neutrality}}
+  - {field: run, seen: both, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: run.workflow, seen: both, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: result, seen: both, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: mixture, seen: documented, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: config, seen: documented, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: meta_provenance, seen: both, key: {block: dset, group: Keys, item: +provenance}}
+  - {field: meta_provenance.source_repo, seen: documented, key: {block: vsrc, group: Keys, item: +modelling software}}
+  - {field: meta_provenance.source_repo_url, seen: documented, key: {block: vsrc, group: Keys, item: +modelling software repository url}}
+  - {field: meta_provenance.source_repo_semantic_version, seen: documented, key: {block: vsrc, group: Keys, item: +modelling software version}}
+  - {field: meta_provenance.source_repo_tag, seen: documented, key: {block: vsrc, group: Keys, item: +modelling software tag}}
+  - {field: meta_provenance.source_commit_hash, seen: documented, key: {block: vsrc, group: Keys, item: +modelling software commit}}
+  - {field: meta_provenance.files, seen: documented, key: {block: vsrc, group: Keys, item: +run files}}
+  - {field: meta_provenance.files_sha256, seen: documented, key: {block: vsrc, group: Keys, item: +run files sha256}}
+  - {field: created, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: updated, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write counter}}
+  - {field: errors, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: unknown_fields, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +write error}}
+  - {field: new_structures, seen: documented, key: {block: dbrec, group: Write and ingest responses, item: +response report item}}
+  - {field: run.id, seen: live, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: run.step, seen: live, key: {block: dbrec, group: Record identity and references, item: +record label}}
+  - {field: run.attempt_number, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run attempt number}}
+  - {field: run.status, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run status}}
+  - {field: run.started_at, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run time}}
+  - {field: run.ended_at, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +run time}}
+  - {field: run.provenance, seen: live, key: {block: vsrc, group: Keys, item: +modelling software}}
+  - {field: run.provenance_bundle_uri, seen: live, key: {block: dbrec, group: Stored files and sync sources, item: +stored file}}
+  - {field: run.provenance_bundle_sha256, seen: live, key: {block: dbrec, group: Stored files and sync sources, item: +stored file}}
+  - {field: structure.id, seen: live, key: {block: dbrec, group: Record identity and references, item: +record reference}}
+  - {field: structure.name, seen: live, key: {block: mat, group: Keys, item: name}}
+  - {field: mofq_reason, seen: live, key: {block: struct, group: Keys, item: +structure check reason · per check}}
+  - {field: mofchecker_blob, seen: live, key: {block: dbrec, group: Stored files and sync sources, item: +stored file}}
+  - {field: mofchecker_log, seen: live, key: {block: dbrec, group: Stored files and sync sources, item: +stored file}}
+  - {field: mofchecker_updated_at, seen: live, key: {block: dbrec, group: Runs and timestamps, item: +record timestamp}}
+  - {field: provenance, seen: live, key: {block: dset, group: Keys, item: +provenance}}

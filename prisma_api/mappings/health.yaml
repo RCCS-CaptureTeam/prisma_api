@@ -1,0 +1,5 @@
+endpoint: /api/v2/health/
+views:
+- fields:
+  - {field: status, seen: documented, key: {block: dbrec, group: Runs and timestamps, item: +run status}}
+  - {field: version, seen: documented, key: {block: dbrec, group: Schemas and catalogue metadata, item: +schema identifier}}

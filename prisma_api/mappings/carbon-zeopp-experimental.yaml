@@ -1,0 +1,25 @@
+endpoint: /api/v2/carbon-zeopp-experimental/
+views:
+- read:
+    path: /carbon-zeopp-experimental/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: Carbon_ZeoPP_Experimental
+    filters: {material: mof}
+    row: {id: id, material: mof, species: molecule, source: DOI}
+    fixed: {origin: experimental}
+  fields:
+  - {field: id, seen: both, key: {block: dset, group: Keys, item: id}}
+  - {field: mof, seen: both, key: {block: dset, group: Keys, item: +material}}
+  - {field: pld, seen: documented, key: {block: psol, group: Pore, item: +pore diameter}}
+  - {field: Density_g_per_cm3, seen: both, key: {block: ppure, group: All phases, item: density}, unit: g/cm3}
+  - {field: POAVF, seen: both, key: {block: psol, group: Pore, item: void fraction}}
+  - {field: Cp_J_per_gK, seen: both, key: {block: ppure, group: All phases, item: heat capacity}, unit: J/(g·K)}
+  - {field: molecule, seen: live, key: {block: dset, group: Keys, item: species}}
+  - {field: mof_ref, seen: live, key: {block: dset, group: Keys, item: id}}
+  - {field: Pellet_Density_g_per_cm3, seen: live, key: {block: ppure, group: All phases, item: density}, unit: g/cm3}
+  - {field: Macroporosity, seen: live, key: {block: psol, group: Pore, item: void fraction}, unit: '1'}
+  - {field: Binder, seen: live, key: {block: struct, group: Mixture, item: +component fractions}}
+  - {field: Formula, seen: live, key: {block: ident, group: Identifiers, item: +formula}}
+  - {field: DOI, seen: live, key: {block: vsrc, group: Keys, item: +source bibliographic id}}
+  - {field: Round, seen: live, key: {block: dset, group: Keys, item: +round}}

@@ -1,0 +1,24 @@
+endpoint: /api/v2/isotherms/
+views:
+- read:
+    path: /isotherms/
+    page: {limit: 500, offset: 0}
+    results: results
+    table: Carbon_Isotherm
+    filters: {material: mof, species: molecule, origin: sim_or_exp}
+    row: {id: id, material: mof, species: molecule, origin: sim_or_exp}
+    spell:
+      origin: {theoretical: sim, experimental: exp}
+  fields:
+  - {field: id, seen: both, key: {block: dset, group: Keys, item: id}}
+  - {field: mof, seen: both, key: {block: dset, group: Keys, item: +material}}
+  - {field: molecule, seen: both, key: {block: dset, group: Keys, item: species}}
+  - {field: T_ref_K, seen: both, key: {block: cond, group: State and composition, item: temperature · K}, unit: K}
+  - {field: sim_or_exp, seen: both, key: {block: dset, group: Keys, item: origin · How obtained pick (Provenance · How obtained)}}
+  - {field: good_structure, seen: both, key: {block: struct, group: Crystal, item: structure quality}}
+  - {field: Henry_mol_per_kg_Pa, seen: both, key: {block: qgs, group: Sorption equilibrium, item: Henry coefficient}, unit: mol/(kg·Pa)}
+  - {field: Uptake_mol_per_kg, seen: both, key: {block: qgs, group: Sorption equilibrium, item: uptake}, unit: mol/kg}
+  - {field: Heat_kJ_per_mol, seen: both, key: {block: qgs, group: Sorption equilibrium, item: heat of adsorption}, unit: kJ/mol}
+  - {field: Pressure_bar, seen: both, key: {block: cond, group: State and composition, item: pressure · Pa}, unit: bar}
+  - {field: mof_ref, seen: live, key: {block: dset, group: Keys, item: id}}
+  - {field: data_quality_flag, seen: live, key: {block: pval, group: Keys, item: +quality flag}}
