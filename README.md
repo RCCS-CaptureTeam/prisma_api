@@ -297,6 +297,15 @@ The link lives in `<name>.cloud.json` next to the case (no secrets). Methods on 
 `study_build_timeline`, `set_study_build_status` (all need prisma_cloud >= 0.6.26; older servers answer 404); a 409 raises `PrismaConflictError`. Details:
 `prisma_api/case_sync.py`.
 
+### Data access by ontology item
+
+- `get(path, params=None)` — raw JSON of a GET of any path below `/api/v2`
+- `list_values(key, *, unit=None, **filters)` — value rows of one item address (such as `/material/property/pure#density`) from every endpoint that maps it; filters are `prisma_api.data_access.FILTERS`
+- `resolve(reference, study=None, binding=None)` — one `$data` or `$request` reference as `prisma_api.data_access.Resolved(value, rows)`
+
+`prisma-case resolve <case.json> [--binding <file>] [--check] [--upgrade]` writes `<stem>.resolved.json` and
+`<stem>.lock.json`. Details: [docs/guide/resolving-case-inputs.md](docs/guide/resolving-case-inputs.md).
+
 ### Curated ontology (`prisma-ontology`, team only to send)
 
 Send a curated ontology folder (today PrISMa-Platform-v2's `src/ontology`: `tree/` and `simpletree/` YAML)
