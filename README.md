@@ -168,6 +168,9 @@ prisma-dataset upload ../my_dataset.zip --prod           # dry run
 prisma-dataset upload ../my_dataset.zip --prod --apply   # write
 ```
 `pack` and `upload` take `--tag "Name"` (repeatable) to tag the records with more names than `dataset.tag`.
+With a folder tree, `pack` packs every ticked file: ticked files no source reads go as raw files, which the platform
+keeps (and can publish on Zenodo) but does not ingest; `sources: []` sends the ticked files as raw files only. Keeping
+raw files needs prisma_cloud >= 0.6.30.
 
 The same steps are available in Python: `prisma_api.dataset_package.send_tree`, `ticked_files`, `send`, `fetch_selection`, `validate`, `pack`, `upload` and `load_targets`.
 
@@ -254,6 +257,18 @@ All methods below are available on `api.v2`.
 - `upsert_material_properties(payload, prune=False, raise_on_error=False)` — `prune=True` deletes a material's rows in each sent category that the payload doesn't list; row errors warn (`PrismaRowErrorWarning`) or, with `raise_on_error`, raise `PrismaUpsertError`
 - `preflight_material_check(name)`
 
+### Material definitions (the Material table)
+
+The platform's Material table, next to the MOF table: one material per name (linked to the MOF of the
+same name while both exist), its immutable records (the data cases used, kept as the exact JSON text sent,
+fields mapped onto the PrISMa ontology), and the case blocks that use it. `prisma-case push|publish|fork`
+fills it (see below). Needs prisma_cloud >= 0.6.33 (`/api/v2/material-definitions/`); older servers answer 404.
+
+- `list_material_definitions(q=None, material_class=None, phase=None, mof=None, limit=500, offset=0)` — needs prisma_cloud >= 0.6.33
+- `get_material_definition(name)` — the material, its records and uses; needs prisma_cloud >= 0.6.33
+- `get_material_definition_record(name, number)` — `data` parsed from the exact `data_text`; `fields` with ontology terms; needs prisma_cloud >= 0.6.33
+- `send_material_definitions(materials, client=None, dry_run=False)` — without a study build; team only; needs prisma_cloud >= 0.6.33
+
 ### Case bundles and pack builders
 
 - `list_case_studies(name=None, limit=500, offset=0)`
@@ -287,6 +302,12 @@ prisma-case pull cases/dac_min/dac_min.json --dev
 prisma-case install-skill .                             # Claude Code skill /prisma-case
 ```
 
+Push, publish and fork also send the case's materials (`case_sync.materials_of`): one document per
+`config.material` block, the block itself when it holds the data, and for a block that only names a store
+(`{"material_id": ..., "source": "local"}`) the record a `material_reader` reads (PrISMa-Platform-v2 passes
+one); the server stores them in its Material table and `prisma-case` prints one line per material. This needs
+prisma_cloud >= 0.6.33; older servers accept the push but store no materials.
+
 Each push records where the case came from on the build (its Provenance page): the calling tool and, from the
 case's git checkout, the repository name, commit and release tag (`git describe --tags`). Servers before
 prisma_cloud 0.6.27 drop the release tag and the tool version.
@@ -294,7 +315,7 @@ prisma_cloud 0.6.27 drop the release tag and the tool version.
 The link lives in `<name>.cloud.json` next to the case (no secrets). Methods on `api.v2`:
 `study_build_catalogue`, `list_study_builds`, `get_study_build`, `create_study_build`,
 `update_study_build`, `publish_study_build`, `fork_study_build`, `get_study_build_graph`,
-`study_build_timeline`, `set_study_build_status` (all need prisma_cloud >= 0.6.26; older servers answer 404); a 409 raises `PrismaConflictError`. Details:
+`study_build_timeline`, `set_study_build_status` (all need prisma_cloud >= 0.6.26; older servers answer 404); a 409 raises `PrismaConflictError`. `create/update/fork_study_build` take `materials=[...]` (stored by prisma_cloud >= 0.6.33, ignored by older servers). Details:
 `prisma_api/case_sync.py`.
 
 ### Curated ontology (`prisma-ontology`, team only to send)
@@ -533,7 +554,7 @@ pytest tests/ -v --cov=prisma_api --cov-report=term-missing
 - [API_REFERENCE_V2.md](API_REFERENCE_V2.md)
 - [DEVELOPMENT_SUMMARY.md](DEVELOPMENT_SUMMARY.md)
 - [user_guide.md](user_guide.md)
-- Release notes, one file per minor series: [v0.4.x](https://github.com/RCCS-CaptureTeam/prisma_api/blob/main/docs/release_notes/v0.4.x.md), [v0.3.x](https://github.com/RCCS-CaptureTeam/prisma_api/blob/main/docs/release_notes/v0.3.x.md), [v0.2.x](https://github.com/RCCS-CaptureTeam/prisma_api/blob/main/docs/release_notes/v0.2.x.md)
+- Release notes, one file per minor series: [v0.5.x](https://github.com/RCCS-CaptureTeam/prisma_api/blob/main/docs/release_notes/v0.5.x.md), [v0.4.x](https://github.com/RCCS-CaptureTeam/prisma_api/blob/main/docs/release_notes/v0.4.x.md), [v0.3.x](https://github.com/RCCS-CaptureTeam/prisma_api/blob/main/docs/release_notes/v0.3.x.md), [v0.2.x](https://github.com/RCCS-CaptureTeam/prisma_api/blob/main/docs/release_notes/v0.2.x.md)
 
 ## Release notes
 
@@ -556,3 +577,4 @@ before upgrading for breaking changes and deprecations.
 - 0.4.9: job file lists in `meta_provenance` (`provenance_files`), `upload_computation_run_bundle` / `download_computation_run_bundle`, the md5 check on uploaded CIFs and the `md5_without_cif` report (`PrismaMd5WithoutCifWarning`) need prisma_cloud >= 0.6.24. From 0.6.24 the server also refuses dataset zips without `files` checksums; re-pack with this version or pass `allow_unverified=True`.
 - 0.4.10: the case study builder methods (`study_build_catalogue`, `list_study_builds`, `get_study_build`, `create_study_build`, `update_study_build`, `publish_study_build`, `fork_study_build`, `get_study_build_graph`, `study_build_timeline`, `set_study_build_status`) and so the `prisma-case` command need prisma_cloud >= 0.6.26; older servers answer 404. They also need a key belonging to an active staff user in the server's case-study-builder team.
 - 0.4.11: the release tag and tool version recorded on case builds by `prisma-case push` / `fork` need prisma_cloud >= 0.6.27 (older servers drop them; nothing else changes). The ontology endpoints behind `prisma-ontology` and `push_ontology`, `send_ontology`, `list_ontologies`, `get_ontology` and `list_ontology_releases` need prisma_cloud >= 0.6.28; older servers answer 404. Sending also needs a key belonging to an active staff user in the server's ontology curators group.
+- 0.5.0: packing ticked files that no manifest source reads as raw files (`prisma-dataset pack` / `send`, kept and publishable on Zenodo but not ingested) needs prisma_cloud >= 0.6.30. The Material table (`list_material_definitions`, `get_material_definition`, `get_material_definition_record`, `send_material_definitions`) and the materials sent by `prisma-case push` / `publish` / `fork` (`materials=` on `create_study_build`, `update_study_build`, `fork_study_build`) need prisma_cloud >= 0.6.33; older servers answer 404 to the material endpoints and accept case pushes without storing their materials. `send_material_definitions` also needs a key belonging to an active staff user in the server's case-study-builder team.

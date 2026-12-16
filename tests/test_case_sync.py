@@ -367,3 +367,102 @@ def test_exactly_one_design(api):
         api.create_study_build()
     with pytest.raises(ValueError):
         api.create_study_build(graph=graph(), state={})
+
+
+# ── Materials sent with the case ─────────────────────────────────────────────
+
+DESICCANT = {"material_type": "desiccant", "material_id": "Zeolite_13X", "crystal_density_kg_per_m3": 1483.0,
+             "water_resistance_coefficient": 2.81068e-4,
+             "wilkins_mdsl": {"coadsorption": {"alpha": 0.0574, "beta": 0.5146}}}
+
+
+def material_graph():
+    doc = graph()
+    doc["graph"]["nodes"] += [
+        {"node_id": "sorbent", "model_path": "prisma_v2.materials.material_data",
+         "config": {"material": {"material_id": "LAGNAK_clean", "source": "local"}}},
+        {"node_id": "desiccant_material", "model_path": "prisma_v2.materials", "config": {"material": DESICCANT}},
+        {"node_id": "desiccant_synthesis", "model_path": "prisma_v2.process.models.mof_synthesis",
+         "config": {"$node_config": ["desiccant_material"], "keys": ["material"]}}]
+    return doc
+
+
+def read_local(block, node):
+    return {"data": {"material_name": block["material_id"], "crystal_density_kg_per_m3": 1023.46},
+            "record_type": "local_data", "origin": "sim", "phase": "solid"} if block.get("source") == "local" else None
+
+
+def test_materials_of_sends_inline_blocks_reads_pointers_and_skips_copies():
+    docs = {d["node_id"]: d for d in cs.materials_of(material_graph(), read_local)}
+    assert set(docs) == {"sorbent", "desiccant_material"}
+    assert docs["desiccant_material"]["data"] == DESICCANT
+    assert json.loads(docs["desiccant_material"]["data_text"]) == DESICCANT
+    assert docs["sorbent"]["data"]["crystal_density_kg_per_m3"] == 1023.46
+    assert (docs["sorbent"]["source"], docs["sorbent"]["origin"], docs["sorbent"]["phase"]) == ("local", "sim", "solid")
+
+
+def test_materials_of_without_a_reader_names_pointers_only():
+    docs = {d["node_id"]: d for d in cs.materials_of(material_graph())}
+    assert docs["sorbent"]["data"] is None and "data_text" not in docs["sorbent"]
+    with pytest.raises(cs.SyncError):
+        cs.materials_of(material_graph(), lambda block, node: {"data": [1]})
+
+
+class MaterialServer(FakeServer):
+    """The fake server, recording the materials each call sends and answering as the server does."""
+
+    def __init__(self):
+        super().__init__()
+        self.sent = []
+
+    def _stored(self, materials):
+        self.sent.append(materials)
+        return [{"name": m["name"], "node_id": m["node_id"], "record": 1 if m.get("data") else None,
+                 "record_created": True, "mof": None} for m in materials or []]
+
+    def create_study_build(self, graph=None, study=None, client=None, state=None, dry_run=False, materials=None):
+        return {**super().create_study_build(graph, study, client, state, dry_run), "materials": self._stored(materials)}
+
+    def update_study_build(self, pk, base_hash, graph=None, study=None, client=None, materials=None, **_):
+        return {**super().update_study_build(pk, base_hash, graph, study, client), "materials": self._stored(materials)}
+
+    def fork_study_build(self, pk, name=None, graph=None, study=None, client=None, materials=None, **_):
+        out = FakeServer.create_study_build(self, graph, study, client)
+        self.builds[out["id"]]["forked_from"] = pk
+        return {**out, "materials": self._stored(materials)}
+
+
+def test_push_and_fork_send_the_case_materials(case):
+    case.write_text(json.dumps(material_graph(), indent=2) + "\n")
+    srv = MaterialServer()
+    entry = cs.push(srv, case, material_reader=read_local)
+    assert [m["node_id"] for m in srv.sent[0]] == ["sorbent", "desiccant_material"]
+    assert entry["materials"][0]["record"] == 1
+    assert "materials" not in json.loads(cs.link_path(case).read_text())["targets"]["dev:8021"]
+    out = cs.fork(srv, case, name="snapshot", material_reader=read_local)
+    assert srv.sent[1][0]["data"]["material_name"] == "LAGNAK_clean"
+    assert out["build_id"] == 2 and len(out["materials"]) == 2
+
+
+@resp_lib.activate
+def test_study_build_calls_carry_materials_and_the_material_endpoints(api):
+    docs = cs.materials_of(material_graph(), read_local)
+    resp_lib.add(resp_lib.POST, BASE, json={"id": 1, "materials": []}, status=201,
+                 match=[resp_lib.matchers.json_params_matcher({"graph": material_graph(), "materials": docs})])
+    resp_lib.add(resp_lib.POST, BASE + "4/fork/", json={"id": 5}, status=201,
+                 match=[resp_lib.matchers.json_params_matcher({"name": "N", "graph": material_graph(), "materials": docs})])
+    mat = "https://prisma-platform.org/api/v2/material-definitions/"
+    text = '{"a": 5.0, "big": 1e30}'
+    resp_lib.add(resp_lib.GET, mat + "Zeolite_13X/records/1/", json={"data": {"a": 5, "big": 10**30}, "data_text": text})
+    resp_lib.add(resp_lib.GET, mat, json={"count": 1, "records": [{"name": "Zeolite_13X"}]},
+                 match=[resp_lib.matchers.query_param_matcher({"q": "13X", "mof": "true", "limit": "500", "offset": "0"})])
+    resp_lib.add(resp_lib.POST, mat, json={"materials": [{"name": "LAGNAK_clean"}]}, status=201,
+                 match=[resp_lib.matchers.json_params_matcher({"materials": docs[:1]})])
+    assert api.create_study_build(graph=material_graph(), materials=docs)["id"] == 1
+    assert api.fork_study_build(4, name="N", graph=material_graph(), materials=docs)["id"] == 5
+    record = api.get_material_definition_record("Zeolite_13X", 1)
+    assert record["data"] == {"a": 5.0, "big": 1e30} and isinstance(record["data"]["a"], float)
+    assert api.list_material_definitions(q="13X", mof=True)["count"] == 1
+    assert api.send_material_definitions(docs[:1])["materials"][0]["name"] == "LAGNAK_clean"
+    with pytest.raises(ValueError):
+        api.create_study_build(state={}, materials=docs)

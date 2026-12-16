@@ -28,7 +28,7 @@ from collections import Counter
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlencode, urlsplit, urlunsplit
+from urllib.parse import quote, urlencode, urlsplit, urlunsplit
 
 import pandas as pd
 import requests
@@ -4160,10 +4160,12 @@ class PrismaAPIv2:
         return resp.json()
 
     @staticmethod
-    def _design_body(graph=None, study=None, state=None, client=None) -> dict:
+    def _design_body(graph=None, study=None, state=None, client=None, materials=None) -> dict:
         if (graph is None) == (state is None):
             raise ValueError("pass exactly one of graph (process-graph document) or state (canvas state)")
-        return _compact(graph=graph, study=study, state=state, client=client)
+        if materials and graph is None:
+            raise ValueError("materials come with a graph: send the case they belong to")
+        return _compact(graph=graph, study=study, state=state, client=client, materials=materials or None)
 
     def study_build_catalogue(self) -> dict:
         """Node catalogue, page choices (locations, groups, templates…), graph format and study keys."""
@@ -4181,22 +4183,26 @@ class PrismaAPIv2:
 
     def create_study_build(self, graph: dict | None = None, study: dict | None = None,
                            state: dict | None = None, client: dict | None = None,
-                           dry_run: bool = False) -> dict:
+                           dry_run: bool = False, materials: list[dict] | None = None) -> dict:
         """
         Create a draft from a process-graph document (+ study settings) or a canvas state.
 
         ``study`` keys: name, desc, locs, time, scen, tea, lca, kpis, samp, group and
         systems ([{name, graph}] alternatives). ``client``: tool, case_id, source_hash,
         repo, git_commit. ``dry_run`` returns the state and checks without saving.
+        ``materials``: one document per material block of the graph (``case_sync.materials_of``);
+        the server stores them in its Material table and lists them under ``materials``.
         """
-        return self._study_build("POST", "", self._design_body(graph, study, state, client),
+        return self._study_build("POST", "", self._design_body(graph, study, state, client, materials),
                                  params={"dry_run": "true"} if dry_run else None)
 
     def update_study_build(self, build_id: int, base_hash: str | None, graph: dict | None = None,
                            study: dict | None = None, state: dict | None = None,
-                           client: dict | None = None, force: bool = False) -> dict:
-        """Replace a draft's design. Raises PrismaConflictError when it changed since ``base_hash``."""
-        body = {**self._design_body(graph, study, state, client), **_compact(base_hash=base_hash)}
+                           client: dict | None = None, force: bool = False,
+                           materials: list[dict] | None = None) -> dict:
+        """Replace a draft's design. Raises PrismaConflictError when it changed since ``base_hash``.
+        ``materials`` as for ``create_study_build``."""
+        body = {**self._design_body(graph, study, state, client, materials), **_compact(base_hash=base_hash)}
         return self._study_build("PUT", f"{int(build_id)}/", body, params={"force": "true"} if force else None)
 
     def publish_study_build(self, build_id: int, base_hash: str) -> dict:
@@ -4205,11 +4211,12 @@ class PrismaAPIv2:
 
     def fork_study_build(self, build_id: int, name: str | None = None, graph: dict | None = None,
                          study: dict | None = None, state: dict | None = None,
-                         client: dict | None = None) -> dict:
-        """A new draft linked to ``build_id``: a copy of it, or the design given. Named ``name`` or '<name> rN'."""
+                         client: dict | None = None, materials: list[dict] | None = None) -> dict:
+        """A new draft linked to ``build_id``: a copy of it, or the design given. Named ``name`` or '<name> rN'.
+        ``materials`` as for ``create_study_build``."""
         body = _compact(name=name, client=client)
-        if graph is not None or state is not None:
-            body.update(self._design_body(graph, study, state, client))
+        if graph is not None or state is not None or materials:
+            body.update(self._design_body(graph, study, state, client, materials))
         return self._study_build("POST", f"{int(build_id)}/fork/", body)
 
     def get_study_build_graph(self, build_id: int) -> dict:
@@ -4224,6 +4231,38 @@ class PrismaAPIv2:
     def set_study_build_status(self, build_id: int, action: str) -> dict:
         """``action``: 'abandon' a draft or 'reopen' an abandoned build."""
         return self._study_build("POST", f"{int(build_id)}/status/", {"action": action})
+
+    # ── Materials (/api/v2/material-definitions/) ─────────────────────────────
+    # The server's Material table: one material per name (linked to the MOF of the same name while both
+    # tables exist), its immutable records (the data cases used, kept as the exact JSON text sent) with their
+    # fields mapped onto the PrISMa ontology, and the case blocks that use it. Case studies sent with
+    # ``create/update/fork_study_build(materials=...)`` (prisma-case push|publish|fork) fill it.
+
+    def list_material_definitions(self, q: str | None = None, material_class: str | None = None,
+                                  phase: str | None = None, mof: bool | None = None,
+                                  limit: int = 500, offset: int = 0) -> dict:
+        """Materials: ``{count, offset, limit, records}``; ``q`` filters names (contains), ``mof`` on the MOF link."""
+        return self._get("/material-definitions/", _compact(
+            q=q, material_class=material_class, phase=phase,
+            mof=None if mof is None else ("true" if mof else "false"), limit=limit, offset=offset))
+
+    def get_material_definition(self, name: str) -> dict:
+        """One material with its records (newest first) and the case blocks that use it."""
+        return self._get(f"/material-definitions/{quote(name, safe='')}/")
+
+    def get_material_definition_record(self, name: str, number: int) -> dict:
+        """One record of a material. ``data`` is parsed from ``data_text``, the exact JSON text the client sent,
+        so numbers keep their spelling's type (5.0 a float, 1e30 a float); ``fields`` maps them onto ontology terms."""
+        out = self._get(f"/material-definitions/{quote(name, safe='')}/records/{int(number)}/")
+        if isinstance(out.get("data_text"), str):
+            out["data"] = json.loads(out["data_text"])
+        return out
+
+    def send_material_definitions(self, materials: list[dict], client: dict | None = None,
+                                  dry_run: bool = False) -> dict:
+        """Store material documents without a study build (team only); ``{"materials": [summary per document]}``."""
+        return self._send("post", "/material-definitions/", params={"dry_run": "true"} if dry_run else None,
+                          json_body=_json_safe(_compact(materials=materials, client=client))).json()
 
     # ── Curated ontology (/ontologies/, team only to send) ────────────────────
     # A curated ontology folder (PrISMa-Platform-v2's src/ontology today, its
