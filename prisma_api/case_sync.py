@@ -452,7 +452,8 @@ def _prepare(v2, case: Path, graph: dict, overrides: str | None, ask) -> library
 
 def _write_library(v2, case: str | Path, build_id: int, settings: dict) -> tuple[Path, dict, str]:
     """Write the build's library form to ``<name>.library.json`` (laid out like the file there, else like the
-    case); returns (path, the server's answer, the file's source hash)."""
+    case, each link in its node's ``library`` key: ``library.lift_links``); returns (path, the server's answer,
+    the file's source hash)."""
     case = Path(case)
     out = v2.get_study_build_library(build_id)
     path = library.library_path(case)
@@ -461,7 +462,7 @@ def _write_library(v2, case: str | Path, build_id: int, settings: dict) -> tuple
         local = json.loads(layout.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         local = out["graph"]
-    graph = merge_graph(local, out["graph"])
+    graph = library.lift_links(merge_graph(library.inline_links(local), out["graph"]))
     _write_json(path, graph)
     return path, out, source_hash(graph, settings)
 
@@ -547,7 +548,9 @@ def pull(api, case: str | Path, study: str | Path | None = None, allow_placehold
         raise SyncError(f"the build has nodes with no platform model yet ({', '.join(out['placeholders'])}); "
                         "the local runner cannot run them")
     local, _ = load_case(case, study)
-    graph = merge_graph(local, out["graph"])
+    graph = merge_graph(library.inline_links(local), out["graph"])
+    if lib:   # links written in each node's library key
+        graph = library.lift_links(graph)
     spath = Path(study) if study else study_path_for(case) or case.with_name(case.stem + ".study.yaml")
     raw = {}
     if spath.is_file():   # as written (system graphs may be paths): local-only keys are kept from it

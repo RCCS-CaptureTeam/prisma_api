@@ -15,20 +15,27 @@ next to the case:
 | `<name>.verbose.json` | The **verbose form**: the platform's copy with every value written out, as a run reads it. |
 | `<name>.library.json` | The **library form**: the same flowsheet, with each material and piece of equipment the platform holds as a record replaced by a link to that record. |
 | `<name>.cloud.json` | The link to the build on each server, with the hash of each form. No secrets. |
-| `<name>.library-answers.json` | Your answers about values written next to links (see below). Created on the first answer. |
+| `<name>.library-answers.json` | Your answers about values added to linked records (see below). Created on the first answer. |
 
 You need an API key in the platform's case-study-builder team to send cases. Any other key gets a
 warning; see [Automatic round trip](#automatic-round-trip).
 
 ## The library form
 
-A link names one stored record:
+A link names one stored record. It sits in the node's `library` key, next to the node's `config`:
 
 ```json
-"material": {"$material": "LAGNAK_clean", "record": 1, "hash": "e55a91", "source": "local"}
-"config":   {"$equipment": "dac_min/feed_fan", "record": 2, "hash": "01f069",
-             "history": "r2 derived from r1 on 2026-12-17 by pm3006: process.fan_efficiency 0.725 -> 0.75"}
+{"node_id": "sorbent", "model_path": "prisma_v2.materials.material_data",
+ "library": {"$material": "LAGNAK_clean", "record": 1, "hash": "e55a91"},
+ "config": {"material": {"source": "local"}}}
+{"node_id": "feed_fan", "model_path": "prisma_v2.process.models.fan",
+ "library": {"$equipment": "dac_min/feed_fan", "record": 2, "hash": "01f069",
+             "history": "r2 derived from r1 on 2026-12-17 by pm3006: process.fan_efficiency 0.725 -> 0.75"}}
 ```
+
+The node's `config` holds only what the case adds to the record. For an equipment link, it is written over the
+record's config. For a material link, `config.material` is written over the record's block, and any other config
+key stays as it is. A node with nothing to add has no `config`.
 
 - `$material` is a material name, and `$equipment` is a case's equipment item (`<case id>/<node id>`).
 - `record` is the record number on that server.
@@ -37,8 +44,11 @@ A link names one stored record:
   number names it on one server only.
 - `history` appears only when the record was derived from another one. It is one line built from the
   record's provenance.
-- A material read from a store (`"source": "local"` or `"api"`) keeps its pointer keys next to the link,
-  because the run reads them.
+- A material read from a store (`"source": "local"` or `"api"`) keeps its pointer keys in
+  `config.material`, because the run reads them.
+- The server composes the form with each link written in the config itself (`"config": {"$equipment": …}`,
+  `"material": {"$material": …}`). The client moves the links into `library` when it writes the file, and reads
+  a file in either layout. A node with a link in both places is refused.
 
 A block stays written out in full when:
 
@@ -92,8 +102,9 @@ out["action"], out["verbose"], out["library"], out["refs"]
 
 ## Using the library form
 
-To change values in the library form, write them next to a link in `<name>.library.json` and send that
-file:
+To change values in the library form, write them in the node's `config` in `<name>.library.json`, next to its
+`library` link, and send that file. For example, `"config": {"process": {"fan_efficiency": 0.8}}` changes one
+value of the linked feed fan record:
 
 ```bash
 prisma-case push cases/dac_min/dac_min.library.json --dev

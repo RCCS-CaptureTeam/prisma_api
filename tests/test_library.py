@@ -178,12 +178,14 @@ def test_library_paths_share_the_case_name(tmp_path):
 def test_library_form_links_records_and_keeps_store_pointers(linked):
     srv, case, path, out = linked
     n = nodes(path)
-    desiccant = n["desiccant_material"]["config"]["material"]
+    desiccant = n["desiccant_material"]["library"]
     assert set(desiccant) == {"$material", "record", "hash"} and desiccant["record"] == 1
-    assert n["sorbent"]["config"]["material"] == {"$material": "LAGNAK_clean", "record": 1,
-                                                  "hash": n["sorbent"]["config"]["material"]["hash"],
-                                                  "source": "local"}
-    assert n["co2_compressor"]["config"]["$equipment"] == "dac_mini/co2_compressor"
+    assert "config" not in n["desiccant_material"]   # nothing added to the record
+    assert n["sorbent"]["library"] == {"$material": "LAGNAK_clean", "record": 1,
+                                       "hash": n["sorbent"]["library"]["hash"]}
+    assert n["sorbent"]["config"] == {"material": {"source": "local"}}   # how the case reads the store
+    assert n["co2_compressor"]["library"]["$equipment"] == "dac_mini/co2_compressor"
+    assert list(n["co2_compressor"]) == ["node_id", "model_path", "library"]   # in the config's place
     assert n["contactor"]["config"] == {}            # an empty config stays as written
     assert lib.is_library(json.loads(path.read_text())) and len(out["refs"]) == 3
     assert cs.check(srv, path).state == "in_sync"
@@ -198,14 +200,42 @@ def test_a_clean_library_form_expands_to_the_verbose_case(linked):
     assert isinstance(big, float)
 
 
+def test_a_file_in_the_server_layout_reads_the_same(linked):
+    srv, case, path, _ = linked
+    doc = json.loads(path.read_text())
+    inline = lib.inline_links(doc)
+    assert not any("library" in n for n in inline["graph"]["nodes"])
+    assert {n["node_id"]: n for n in inline["graph"]["nodes"]}["sorbent"]["config"]["material"] == {
+        "$material": "LAGNAK_clean", "record": 1, "hash": nodes(path)["sorbent"]["library"]["hash"],
+        "source": "local"}
+    assert lib.lift_links(inline) == doc
+    assert lib.is_library(inline) and lib.links_of(inline) == lib.links_of(doc)
+    assert lib.plan(srv, path, inline, ask=None).graph == json.loads(case.read_text())
+
+
+def test_a_link_in_both_places_or_link_keys_in_the_config_are_refused(linked):
+    srv, _case, path, _ = linked
+    doc = json.loads(path.read_text())
+    node = {n["node_id"]: n for n in doc["graph"]["nodes"]}["co2_compressor"]
+    node["config"] = {"$equipment": "dac_mini/co2_compressor", "record": 1}
+    with pytest.raises(lib.LibraryError, match="in both 'library' and 'config'"):
+        lib.plan(srv, path, doc, ask=None)
+    node["config"] = {"record": 2}
+    with pytest.raises(lib.LibraryError, match="record belong to the 'library' link"):
+        lib.plan(srv, path, doc, ask=None)
+    node["library"] = {"name": "x"}
+    with pytest.raises(lib.LibraryError, match="must hold one"):
+        lib.plan(srv, path, doc, ask=None)
+
+
 # ── Values a client adds ────────────────────────────────────────────────────────
 
 def edit_links(path):
     doc = json.loads(path.read_text())
     n = {x["node_id"]: x for x in doc["graph"]["nodes"]}
-    n["desiccant_material"]["config"]["material"].update(
-        {"heat_capacity_kj_per_kg_k": 0.88, "wilkins_mdsl": {"h2o": {"q_s_b": 5.2}}, "note": "batch 3"})
-    n["co2_compressor"]["config"]["process"] = {"efficiency_polytropic": 0.9}
+    n["desiccant_material"]["config"] = {"material": {
+        "heat_capacity_kj_per_kg_k": 0.88, "wilkins_mdsl": {"h2o": {"q_s_b": 5.2}}, "note": "batch 3"}}
+    n["co2_compressor"]["config"] = {"process": {"efficiency_polytropic": 0.9}}
     path.write_text(json.dumps(doc, indent=2) + "\n")
 
 
@@ -266,7 +296,7 @@ def test_values_on_a_store_material_cannot_apply(linked):
 def test_a_link_naming_no_record_is_refused(linked):
     srv, _case, path, _ = linked
     doc = json.loads(path.read_text())
-    {n["node_id"]: n for n in doc["graph"]["nodes"]}["desiccant_material"]["config"]["material"] = \
+    {n["node_id"]: n for n in doc["graph"]["nodes"]}["desiccant_material"]["library"] = \
         {"$material": "Zeolite_13X", "hash": "ffffff"}
     with pytest.raises(lib.LibraryError, match="name no record"):
         lib.plan(srv, path, doc, ask=None)
@@ -284,10 +314,11 @@ def test_fork_of_a_library_file_makes_derived_records_and_rewrites_it_clean(link
     eq = {e["node_id"]: e for e in srv.sent[-1]["equipment"]}["co2_compressor"]
     assert eq["config"]["process"]["efficiency_polytropic"] == 0.9 and eq["derived_from"]["record"] == 1
     n = nodes(path)
-    assert n["desiccant_material"]["config"]["material"] == {
-        "$material": "Zeolite_13X", "record": 2, "hash": n["desiccant_material"]["config"]["material"]["hash"],
+    assert n["desiccant_material"]["library"] == {
+        "$material": "Zeolite_13X", "record": 2, "hash": n["desiccant_material"]["library"]["hash"],
         "history": "r2 derived from r1"}
-    assert n["co2_compressor"]["config"]["record"] == 2
+    assert "config" not in n["desiccant_material"]   # rewritten clean: the values are the new record's
+    assert n["co2_compressor"]["library"]["record"] == 2 and "config" not in n["co2_compressor"]
     assert out["library"]["path"] == str(path)
     assert cs.check(srv, path).state == "in_sync"       # the clean file is what the link last wrote
     cs._print_entry("forked", out, type("Args", (), {"json": False})())
@@ -303,7 +334,7 @@ def test_pull_of_a_library_file_writes_the_library_form(linked):
     srv.edit_online(1, time="2040")
     assert cs.check(srv, path).state == "online_ahead"
     cs.pull(srv, path)
-    assert nodes(path)["desiccant_material"]["config"]["material"]["record"] == 1
+    assert nodes(path)["desiccant_material"]["library"]["record"] == 1
     assert "time: '2040'" in cs.study_path_for(path).read_text()
     assert cs.check(srv, path).state == "in_sync"
 

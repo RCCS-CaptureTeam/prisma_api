@@ -4,19 +4,29 @@ The library form of a case: links to records stored on the PrISMa platform, and 
 A case is kept in two forms. Its verbose form writes every value out (the process-graph document a run reads).
 Its library form (``<name>.library.json``, from ``prisma-case library`` or the server's ``GET
 .../study-builds/{id}/library/``) replaces each material block and equipment config that the platform stores as
-a record with a link to that record::
+a record with a link to that record. The link sits in the node's ``library`` key, next to its ``config``::
 
-    "material": {"$material": "Zeolite_13X", "record": 2, "hash": "9c41d0",
-                 "history": "r2 derived from r1 on 2026-12-17 by pm3006: wilkins_mdsl.h2o.q_s_b 5.103 -> 5.2"}
-    "config":   {"$equipment": "dac_min/co2_compressor", "record": 1, "hash": "e07a2b"}
+    {"node_id": "co2_compressor", "model_path": "...",
+     "library": {"$equipment": "dac_min/co2_compressor", "record": 1, "hash": "e07a2b"}}
+    {"node_id": "desiccant_material", "model_path": "...",
+     "library": {"$material": "Zeolite_13X", "record": 2, "hash": "9c41d0",
+                 "history": "r2 derived from r1 on 2026-12-17 by pm3006: wilkins_mdsl.h2o.q_s_b 5.103 -> 5.2"}}
+
+A node's ``config`` then holds only what the case adds to the record: for an equipment link, values over the
+record's config (``{"process": {"efficiency_polytropic": 0.9}}``); for a material link, values over the record's
+block under ``config.material``, and any other config key as it is. The server composes the form with each link
+written in the config itself (``"config": {"$equipment": ...}``, ``"material": {"$material": ...}``); the client
+lifts the links into ``library`` when it writes the file (``lift_links``), and reads a file of either layout
+(``inline_links``).
 
 ``hash`` is the shortest prefix (6 characters or more) of the record's content hash that no other record of
 the same material or item shares, so a link names the same content on any server. A material read from a
-client store keeps its pointer keys (``"source": "local"``...) next to the link.
+client store keeps its pointer keys (``"source": "local"``...) in ``config.material``.
 
 Sending a library-form case (``prisma-case push|publish|fork <name>.library.json``) expands each link to the
 record it names (``plan``) and sends the verbose form. Any other key written in a link is a value the client
-adds, and is reported:
+adds (a value in the node's ``config``, or in the link itself in the server's layout), and is
+reported:
 
     (a) redundant   the record holds the same value: it changes nothing and should be removed (the library
                     file is rewritten without it after the send);
@@ -30,6 +40,7 @@ story; the library file is then rewritten clean, linked to the new record (its `
 to be). "no": the values are not applied (the record's are sent) and are dropped from the library file.
 
     is_library(graph)                         -> does the case hold links?
+    lift_links(graph) / inline_links(graph)   -> links in the node's ``library`` key / in its config
     links_of(graph)                           -> the links, with the values the client adds to each
     classify(base, extras)                    -> {"redundant", "changed", "added"} (dotted paths)
     plan(v2, case, graph, ask=..., policy=...)  -> Plan: the verbose graph to send and the derivations
@@ -55,14 +66,19 @@ class DecisionNeeded(LibraryError):
 
 
 # ── LIBRARY-FORM CONTRACT ─────────────────────────────────────────────────────────────────────────────────────
-# Shared with prisma_cloud/prisma_cloud/library_form.py (which composes library forms and stores derived records)
-# and PrISMa-Platform-v2 .claude/skills/case-history (which saves <case>.json and <case>.library.json). Saved
+# Shared with prisma_cloud/prisma_cloud/library_form.py (which composes library forms, links in the config, and
+# stores derived records) and PrISMa-Platform-v2 .claude/skills/case-history (which saves <case>.json and
+# <case>.library.json) and prisma_v2.runner.datastore.cloud (which expands a library form for a run). Files are
+# written with links in the node's ``library`` key (NODE_LINK) and read in either layout. Saved
 # library files and answer files hold these keys: renaming one, or changing how extras are classified or
 # answered, breaks them. Change all three sides together.
 MATERIAL_REF = "$material"
 EQUIPMENT_REF = "$equipment"
 #: Keys a link holds besides its ``$`` key; any other key is a value the client adds.
 LINK_KEYS = ("record", "hash", "history")
+#: The node key that holds a node's link in the library form as written (``lift_links``); ``config`` holds the
+#: values the client adds to the record.
+NODE_LINK = "library"
 #: Pointer keys of a material read from a client store: how the case uses it, kept next to the link.
 POINTER_KEYS = ("source", "water_source", "material_type", "property_basis")
 LIBRARY_SUFFIX = ".library"
@@ -120,17 +136,79 @@ def _link_at(node):
 
 
 def is_library(graph) -> bool:
-    """True when the case holds at least one library link."""
-    return any(_link_at(n) for n in _nodes(graph))
+    """True when the case holds at least one library link (in a node's ``library`` key or in its config)."""
+    return any(NODE_LINK in n or _link_at(n) for n in _nodes(graph))
+
+
+def _ref_of(link: dict) -> dict:
+    """The keys of a link that name its record (``$`` key, ``record``, ``hash``, ``history``)."""
+    return {k: v for k, v in link.items() if k in (MATERIAL_REF, EQUIPMENT_REF) or k in LINK_KEYS}
+
+
+def lift_links(graph: dict) -> dict:
+    """``graph`` with each link moved out of its node's config into the node's ``library`` key (in the config's
+    place); the config keeps only the values the case adds to the record, and is left out when none remain."""
+    out = copy.deepcopy(graph)
+    nodes = ((out or {}).get("graph") or {}).get("nodes") or []
+    for i, node in enumerate(nodes):
+        found = _link_at(node) if isinstance(node, dict) else None
+        if not found:
+            continue
+        kind, _, link = found
+        ref, rest = _ref_of(link), {k: v for k, v in link.items() if k not in _ref_of(link)}
+        if kind == "equipment":
+            config = rest
+        else:
+            config = {k: (rest if k == "material" else v) for k, v in node["config"].items()
+                      if k != "material" or rest}
+        lifted = {}
+        for k, v in node.items():
+            if k == "config":
+                lifted[NODE_LINK] = ref
+                if config:
+                    lifted["config"] = config
+            else:
+                lifted[k] = v
+        nodes[i] = lifted
+    return out
+
+
+def inline_links(graph: dict) -> dict:
+    """``graph`` with each node's ``library`` link written into its config, as the server composes the library
+    form: an equipment link becomes the config, its values the keys next to it; a material link becomes
+    ``config.material``, the values of ``config.material`` the keys next to it. Raises LibraryError on a
+    ``library`` key that holds no single link, or a node that writes a link in both places."""
+    out = copy.deepcopy(graph)
+    for node in _nodes(out):
+        if NODE_LINK not in node:
+            continue
+        nid, link = node.get("node_id"), node.pop(NODE_LINK)
+        if not isinstance(link, dict) or (EQUIPMENT_REF in link) == (MATERIAL_REF in link):
+            raise LibraryError(f"{nid}: '{NODE_LINK}' must hold one {MATERIAL_REF} or {EQUIPMENT_REF} link")
+        if _link_at(node):
+            raise LibraryError(f"{nid}: a link in both '{NODE_LINK}' and 'config'; keep the one in '{NODE_LINK}'")
+        config = node.get("config") or {}
+        block = config.get("material") or {} if isinstance(config, dict) and MATERIAL_REF in link else config
+        if not isinstance(config, dict) or not isinstance(block, dict):
+            raise LibraryError(f"{nid}: the config next to a '{NODE_LINK}' link must be an object")
+        clash = sorted(k for k in block if k in LINK_KEYS)
+        if clash:
+            raise LibraryError(f"{nid}: {', '.join(clash)} belong to the '{NODE_LINK}' link, not to the config")
+        if EQUIPMENT_REF in link:
+            node["config"] = {**link, **config}
+        else:
+            node["config"] = {**config, "material": {**link, **block}}
+    return out
 
 
 def links_of(graph) -> list[dict]:
     """One entry per link: ``{"kind", "node_id", "block_path", "name", "ref", "extras", "link"}``.
 
     ``ref`` is what names the record (``$`` key, record, hash); ``extras`` the other keys the case writes in
-    the link (pointer keys of a store material included: ``plan`` sets them apart once it knows the record)."""
+    the link (pointer keys of a store material included: ``plan`` sets them apart once it knows the record).
+    A node's ``library`` link is read with the values its config adds (``inline_links``)."""
     out = []
-    for node in _nodes(graph):
+    for node in _nodes(inline_links(graph)):
         found = _link_at(node)
         if not found:
             continue
@@ -292,7 +370,9 @@ def plan(v2, case: str | Path, graph: dict, ask=ask_terminal, policy: str | None
     ask); ``policy`` ('accept' or 'reject') answers questions no saved answer covers, as the user would.
     Answers are saved for later runs unless ``save`` is false (a dry run).
     Raises LibraryError when a link names no single record or a value cannot apply, and DecisionNeeded when
-    an answer is needed and none can be had."""
+    an answer is needed and none can be had. Either layout is read (``inline_links``); the verbose graph holds
+    no ``library`` key."""
+    graph = inline_links(graph)
     links = links_of(graph)
     out = Plan(copy.deepcopy(graph), links)
     if not links:

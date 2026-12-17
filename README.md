@@ -344,16 +344,26 @@ to turn it off, or `dev`/`prod` to pick the server (default: the one your config
 #### Library form
 
 `prisma-case library <case>` writes `<name>.library.json` next to the case. It is the build's flowsheet with
-each material block and node config that the server holds as a record replaced by a link, such as
-`{"$material": "LAGNAK_clean", "record": 1, "hash": "e55a91"}` or
-`{"$equipment": "dac_min/feed_fan", "record": 2, "hash": "01f069", "history": "r2 derived from r1 …"}`.
+each material block and node config that the server holds as a record replaced by a link. The link sits in the
+node's `library` key, next to its `config`:
+
+```json
+{"node_id": "feed_fan", "model_path": "…",
+ "library": {"$equipment": "dac_min/feed_fan", "record": 2, "hash": "01f069", "history": "r2 derived from r1 …"}}
+{"node_id": "sorbent", "model_path": "…",
+ "library": {"$material": "LAGNAK_clean", "record": 1, "hash": "e55a91"},
+ "config": {"material": {"source": "local"}}}
+```
+
+The node's `config` holds only what the case adds to the record: values over an equipment record's config, or
+under `config.material` over a material record's block (a store material's pointer keys stay there too).
 `hash` is the shortest unshared prefix of at least 6 characters of the record's content hash. It names the
 content on any server, while `record` names it only on that one. Blocks with no exact record stay written out.
 `pull` keeps a library file in the library form.
 
 A library file can be sent like the case: `push`, `publish` and `fork`. The client expands each link from the
-server (`resolve_library_refs`), so the build is stored verbose. It compares each value written next to a
-link with the record:
+server (`resolve_library_refs`), so the build is stored verbose. It compares each value the node's `config` adds
+to its record with the record:
 
 - **(a) Redundant:** the record holds the same value. It is reported, dropped, and removed from the file.
 - **(b) Changed and (c) added:** you are asked once. The answer is saved in `<name>.library-answers.json`
@@ -364,7 +374,9 @@ link with the record:
 
 A store material (`"source": "local"`, …) cannot take changed values; write its block out in full. The link
 file records both forms (`source_hash` of the verbose form sent, `library_hash`). Details:
-`prisma_api/library.py`. This needs a prisma_cloud with `/api/v2/library-refs/`.
+`prisma_api/library.py`. This needs a prisma_cloud with `/api/v2/library-refs/`. The server's own layout,
+with each link written in the config itself (`"config": {"$equipment": …}`), is still read; the client writes
+the `library` layout (`library.lift_links`).
 
 The link lives in `<name>.cloud.json` next to the case (no secrets). Methods on `api.v2`:
 `study_build_catalogue`, `list_study_builds`, `get_study_build`, `create_study_build`,

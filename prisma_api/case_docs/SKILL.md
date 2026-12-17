@@ -80,8 +80,9 @@ and report the `edit_url` / `study_url` the command prints.
   build), then write `<name>.verbose.json` and `<name>.library.json` from its build. Tools may call
   `case_sync.auto_sync` for this on every case they load; it only warns (`PRISMA_CASE_AUTOSYNC=off` stops it).
 - `prisma-case library <case.json> <server>` — write `<name>.library.json`: the build with each stored
-  material and node config replaced by a link (`{"$material": name, "record": n, "hash": "e55a91"}`). A library
-  file is sent like the case. For values written next to a link, the client does this: redundant ones (a), it
+  material and node config replaced by a link in the node's `library` key (`"library": {"$material": name,
+  "record": n, "hash": "e55a91"}`); the node's `config` holds only values the case adds to that record. A
+  library file is sent like the case. For values a node's `config` adds to its linked record, the client does this: redundant ones (a), it
   reports and drops; changed (b) and new (c) ones, it asks once about and saves the answer in
   `<name>.library-answers.json`. When it asks, put the question to the user, then re-run with
   `--overrides accept|reject`. Accepted values become a new record derived from the linked one, and the
