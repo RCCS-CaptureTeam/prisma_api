@@ -76,6 +76,9 @@ and report the `edit_url` / `study_url` the command prints.
 - `prisma-case link <case.json> <build_id> <server>` — attach a case to a build drawn on the page.
 - `prisma-case unlink <case.json> <server>`.
 - `prisma-case catalogue <server> --json` — node types, model paths, outputs, locations, templates.
+- `prisma-case roundtrip <case.json> <server>` — send the case if it changed (push, or fork from a published
+  build), then write `<name>.verbose.json` and `<name>.library.json` from its build. Tools may call
+  `case_sync.auto_sync` for this on every case they load; it only warns (`PRISMA_CASE_AUTOSYNC=off` stops it).
 - `prisma-case library <case.json> <server>` — write `<name>.library.json`: the build with each stored
   material and node config replaced by a link (`{"$material": name, "record": n, "hash": "e55a91"}`). A library
   file is sent like the case. For values written next to a link, the client does this: redundant ones (a), it

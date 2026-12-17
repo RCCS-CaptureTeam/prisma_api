@@ -332,6 +332,15 @@ Each push records where the case came from on the build (its Provenance page): t
 case's git checkout, the repository name, commit and release tag (`git describe --tags`). Servers before
 prisma_cloud 0.6.27 drop the release tag and the tool version.
 
+#### Round trip and automatic sync
+
+`prisma-case roundtrip <case>` sends the case when it changed (push, or fork from a published build) and writes
+the platform's two forms of it next to the case: `<name>.verbose.json` and `<name>.library.json` (below).
+`case_sync.auto_sync(case)` does the same as a matter of course: PrISMa-Platform-v2 calls it on every
+`load_case`. It never raises; anything that stops it is one `AutoSyncWarning`. Set `PRISMA_CASE_AUTOSYNC=off`
+to turn it off, or `dev`/`prod` to pick the server (default: the one your config names). Guide:
+[Case round trip](docs/guide/case-round-trip.md).
+
 #### Library form
 
 `prisma-case library <case>` writes `<name>.library.json` next to the case. It is the build's flowsheet with

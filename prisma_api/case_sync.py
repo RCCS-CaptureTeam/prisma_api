@@ -40,11 +40,20 @@ them (redundant, changed, added; changed and added need the user's answer, saved
 ``<name>.library-answers.json``), send the verbose form, and rewrite the library file clean, linked to any new
 record. A library file shares the link and study settings of ``<name>.json``.
 
+Automatic round trip: ``auto_sync(case)`` sends the case as a matter of course (a tool calls it whenever it
+reads a case; PrISMa-Platform-v2 does so on every ``load_case``) and writes the server's two forms next to it:
+``<name>.verbose.json`` (every value written out) and ``<name>.library.json`` (links to stored records). The
+case file itself is never rewritten. It never raises: anything that stops it is one ``AutoSyncWarning``.
+``PRISMA_CASE_AUTOSYNC`` = ``off`` | ``dev`` | ``prod`` | ``on`` (default: the server the config's ``dev``
+flag names).
+
     check(api, case)                    -> Status
     push(api, case, publish=False)      -> link entry (creates or updates the draft; publishes)
     pull(api, case)                     -> link entry (writes the case and study files)
     fork(api, case, name=None)          -> link entry (a new draft from the local case)
     library(api, case)                  -> writes <name>.library.json from the linked build
+    round_trip_forms(api, case)         -> writes <name>.verbose.json and <name>.library.json
+    auto_sync(case)                     -> sends the case and writes both forms; warns instead of raising
     materials_of(graph, reader=None)    -> the material documents sent with the case
     equipment_of(graph, resolver=None)  -> the equipment documents sent with the case
 
@@ -56,6 +65,7 @@ Command line (``prisma-case``)::
     prisma-case pull cases/dac_min/dac_min.json --dev
     prisma-case fork cases/dac_min/dac_min.json --dev --name "DAC min UK r2"
     prisma-case library cases/dac_min/dac_min.json --dev          # writes dac_min.library.json
+    prisma-case roundtrip cases/dac_min/dac_min.json --dev        # send, then write both forms
     prisma-case push cases/dac_min/dac_min.library.json --dev --overrides accept
     prisma-case install-skill .                                   # Claude Code skill /prisma-case
 
@@ -65,10 +75,14 @@ Exit codes: 0 done, 1 error, 2 a decision is needed (run without --yes in a term
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
+import io
 import json
+import os
 import subprocess
 import sys
+import warnings
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -607,6 +621,108 @@ def library_form(api, case: str | Path, study: str | Path | None = None) -> dict
     return {"path": str(path), "build_id": link_entry["build_id"], "refs": out.get("refs") or []}
 
 
+def round_trip_forms(api, case: str | Path, study: str | Path | None = None) -> dict:
+    """Write the linked build's two forms next to the case: ``<name>.verbose.json`` (the build's design, every
+    value written out, laid out like the case) and ``<name>.library.json`` (``library_form``). The case file is
+    not touched. Returns ``{"verbose", "library", "build_id", "refs"}``."""
+    v2 = getattr(api, "v2", api)
+    case = Path(case)
+    link_entry = read_link(case, target_of(api))
+    if not link_entry:
+        raise SyncError(f"{case} is not linked on {target_of(api)}: push it first")
+    out = v2.get_study_build_graph(link_entry["build_id"])
+    local, _ = load_case(case, study)
+    vpath = library.verbose_path(case)
+    _write_json(vpath, merge_graph(local, out["graph"]))
+    lib = library_form(api, case, study)
+    return {"verbose": str(vpath), "library": lib["path"], "build_id": link_entry["build_id"], "refs": lib["refs"]}
+
+
+# ── Automatic round trip ──────────────────────────────────────────────────────
+
+AUTO_ENV = "PRISMA_CASE_AUTOSYNC"
+_OFF = ("0", "off", "false", "no", "none")
+
+
+class AutoSyncWarning(UserWarning):
+    """``auto_sync`` could not send a case or write its forms; the caller's work goes on."""
+
+
+_auto_done: dict[tuple, dict] = {}   # (case, server, content hash) -> result: one round trip per content per process
+
+
+def auto_target() -> str | None:
+    """``"dev"``, ``"prod"`` or None (off): ``PRISMA_CASE_AUTOSYNC`` when it names one, else the server the
+    config's ``dev`` flag names. Raises SyncError when there is no config (nothing is prompted for)."""
+    raw = os.getenv(AUTO_ENV, "on").strip().lower()
+    if raw in _OFF:
+        return None
+    if raw in ("dev", "prod"):
+        return raw
+    from .config import config_from_env, load_config
+    cfg = load_config() or config_from_env()
+    if cfg is None:
+        raise SyncError("no prisma_api config or PRISMA_API_KEY (set one up, or set PRISMA_CASE_AUTOSYNC=off)")
+    return "dev" if cfg.get("dev") else "prod"
+
+
+def round_trip(api, case: str | Path, study: str | Path | None = None, tool: str = "prisma_api",
+               tool_version: str | None = None, material_reader=None, equipment_resolver=None) -> dict:
+    """Send the case as its state on the server asks, then write both forms (``round_trip_forms``).
+
+    Not there yet, or ahead of its draft: ``push`` (creates or updates the draft); ahead of a published build:
+    ``fork`` (a new draft, the link moves to it); in step: nothing is sent. Raises SyncError for a case that
+    changed online (pull or fork it first), and library.DecisionNeeded for a library form whose added values
+    need the user's answer (nothing is asked here). Returns ``{"action", "build_id", "edit_url", "verbose",
+    "library", "refs"}`` (plus ``materials``/``equipment`` when sent)."""
+    st = check(api, case, study)
+    kw = {"tool": tool, "tool_version": tool_version, "material_reader": material_reader,
+          "equipment_resolver": equipment_resolver, "ask": None}
+    if st.state in ("unlinked", "missing") or st.state == "local_ahead" and st.build["status"] == "draft":
+        entry, action = push(api, case, study, **kw), "pushed"
+    elif st.state == "local_ahead":
+        entry, action = fork(api, case, study, **kw), "forked"
+    elif st.state == "in_sync":
+        entry, action = st.link, "in step"
+    else:
+        raise SyncError(f"{st.message}; not sent (see prisma-case status {case})")
+    stored = {k: entry[k] for k in ("materials", "equipment") if k in entry}
+    return {"action": action, "build_id": entry["build_id"], "edit_url": entry.get("edit_url"),
+            **stored, **round_trip_forms(api, case, study)}
+
+
+def auto_sync(case: str | Path, study: str | Path | None = None, *, api=None, tool: str = "prisma_api",
+              tool_version: str | None = None, material_reader=None, equipment_resolver=None) -> dict | None:
+    """Send the case to the platform and write its verbose and library forms next to it, without raising.
+
+    ``round_trip`` on the server ``auto_target`` names. A case that changed online is not sent: that is a
+    warning, as is any other failure (no config, no network, a key outside the case-study-builder team). Runs once per case content per process; off with
+    ``PRISMA_CASE_AUTOSYNC=off``. ``<name>.library.json``/``.verbose.json`` files are forms, never sent here.
+    Returns ``round_trip``'s answer with ``server``, or None."""
+    case = Path(case)
+    try:
+        if library.is_form(case):
+            return None
+        server = auto_target()
+        if server is None:
+            return None
+        graph, settings = load_case(case, study)
+        key = (str(case.resolve()), server, source_hash(graph, settings))
+        if key in _auto_done:
+            return _auto_done[key]
+        if api is None:
+            with contextlib.redirect_stdout(io.StringIO()):   # init announces the server; stay quiet
+                from . import init
+                api = init(local_dev=server == "dev")
+        out = {**round_trip(api, case, study, tool, tool_version, material_reader, equipment_resolver),
+               "server": server}
+        _auto_done[key] = out
+        return out
+    except Exception as exc:  # noqa: BLE001 -- never stops the caller: one warning
+        warnings.warn(f"prisma-case auto-sync of {case.name} skipped: {exc}", AutoSyncWarning, stacklevel=2)
+        return None
+
+
 def link(api, case: str | Path, build_id: int) -> dict:
     """Link the case to an existing build (e.g. drawn on the page). The local case then counts as changed:
     status shows what differs, and push/pull/fork resolve it."""
@@ -739,6 +855,9 @@ def main(argv: list[str] | None = None, tool: str = "prisma_api", tool_version: 
                    help="A library-form case: answer for values its links add (see push)")
     p = sub.add_parser("library", help="Write the linked build's library form to <name>.library.json")
     case_args(p)
+    p = sub.add_parser("roundtrip", help="Send the case if it changed, then write <name>.verbose.json and "
+                                         "<name>.library.json from its build")
+    case_args(p)
     p = sub.add_parser("link", help="Link the case to an existing build")
     case_args(p)
     p.add_argument("build_id", type=int)
@@ -800,6 +919,17 @@ def main(argv: list[str] | None = None, tool: str = "prisma_api", tool_version: 
                 print(json.dumps(out, indent=2, ensure_ascii=False))
             else:
                 print(f"library form of build {out['build_id']}: {out['path']} ({len(out['refs'])} links)")
+                for line in library.history_lines(out["refs"]):
+                    print(line)
+            return 0
+
+        if args.command == "roundtrip":
+            out = round_trip(api, args.case, args.study, tool, tool_version, material_reader, equipment_resolver)
+            if args.json:
+                print(json.dumps(out, indent=2, ensure_ascii=False))
+            else:
+                print(f"{out['action']}: build {out['build_id']}" + (f"\n  edit url: {out['edit_url']}" if out.get("edit_url") else ""))
+                print(f"  verbose form: {out['verbose']}\n  library form: {out['library']} ({len(out['refs'])} links)")
                 for line in library.history_lines(out["refs"]):
                     print(line)
             return 0

@@ -66,19 +66,37 @@ LINK_KEYS = ("record", "hash", "history")
 #: Pointer keys of a material read from a client store: how the case uses it, kept next to the link.
 POINTER_KEYS = ("source", "water_source", "material_type", "property_basis")
 LIBRARY_SUFFIX = ".library"
+#: The server's verbose form of a case, written next to it by the round trip (``case_sync.round_trip_forms``).
+VERBOSE_SUFFIX = ".verbose"
 ANSWERS_SUFFIX = ".library-answers.json"
 # ── END LIBRARY-FORM CONTRACT ─────────────────────────────────────────────────────────────────────────────────
 
 
 def base_stem(case: str | Path) -> str:
-    """The case's name without the library suffix: ``dac_min`` for dac_min.json and dac_min.library.json."""
-    return Path(case).stem.removesuffix(LIBRARY_SUFFIX)
+    """The case's name without the form's suffix: ``dac_min`` for dac_min.json, dac_min.library.json and
+    dac_min.verbose.json (the three share the link and study settings)."""
+    stem = Path(case).stem
+    for suffix in (LIBRARY_SUFFIX, VERBOSE_SUFFIX):
+        if stem.endswith(suffix):
+            return stem.removesuffix(suffix)
+    return stem
+
+
+def is_form(case: str | Path) -> bool:
+    """True for a file the round trip writes (``<name>.library.json``, ``<name>.verbose.json``), not the case."""
+    return base_stem(case) != Path(case).stem
 
 
 def library_path(case: str | Path) -> Path:
     """``<name>.library.json`` next to the case."""
     case = Path(case)
     return case.with_name(base_stem(case) + LIBRARY_SUFFIX + ".json")
+
+
+def verbose_path(case: str | Path) -> Path:
+    """``<name>.verbose.json`` next to the case."""
+    case = Path(case)
+    return case.with_name(base_stem(case) + VERBOSE_SUFFIX + ".json")
 
 
 def answers_path(case: str | Path) -> Path:
