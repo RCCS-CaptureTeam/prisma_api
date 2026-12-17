@@ -4160,12 +4160,15 @@ class PrismaAPIv2:
         return resp.json()
 
     @staticmethod
-    def _design_body(graph=None, study=None, state=None, client=None, materials=None) -> dict:
+    def _design_body(graph=None, study=None, state=None, client=None, materials=None, equipment=None) -> dict:
         if (graph is None) == (state is None):
             raise ValueError("pass exactly one of graph (process-graph document) or state (canvas state)")
         if materials and graph is None:
             raise ValueError("materials come with a graph: send the case they belong to")
-        return _compact(graph=graph, study=study, state=state, client=client, materials=materials or None)
+        if equipment and graph is None:
+            raise ValueError("equipment comes with a graph: send the case it belongs to")
+        return _compact(graph=graph, study=study, state=state, client=client, materials=materials or None,
+                        equipment=equipment or None)
 
     def study_build_catalogue(self) -> dict:
         """Node catalogue, page choices (locations, groups, templates…), graph format and study keys."""
@@ -4183,7 +4186,8 @@ class PrismaAPIv2:
 
     def create_study_build(self, graph: dict | None = None, study: dict | None = None,
                            state: dict | None = None, client: dict | None = None,
-                           dry_run: bool = False, materials: list[dict] | None = None) -> dict:
+                           dry_run: bool = False, materials: list[dict] | None = None,
+                           equipment: list[dict] | None = None) -> dict:
         """
         Create a draft from a process-graph document (+ study settings) or a canvas state.
 
@@ -4192,17 +4196,21 @@ class PrismaAPIv2:
         repo, git_commit. ``dry_run`` returns the state and checks without saving.
         ``materials``: one document per material block of the graph (``case_sync.materials_of``);
         the server stores them in its Material table and lists them under ``materials``.
+        ``equipment``: one document per process node of the graph (``case_sync.equipment_of``); the
+        server stores them, and the graph's other process nodes, as equipment items described with
+        DEXPI classes and lists them under ``equipment`` (prisma_cloud >= 0.7.1; older servers ignore it).
         """
-        return self._study_build("POST", "", self._design_body(graph, study, state, client, materials),
+        return self._study_build("POST", "", self._design_body(graph, study, state, client, materials, equipment),
                                  params={"dry_run": "true"} if dry_run else None)
 
     def update_study_build(self, build_id: int, base_hash: str | None, graph: dict | None = None,
                            study: dict | None = None, state: dict | None = None,
                            client: dict | None = None, force: bool = False,
-                           materials: list[dict] | None = None) -> dict:
+                           materials: list[dict] | None = None, equipment: list[dict] | None = None) -> dict:
         """Replace a draft's design. Raises PrismaConflictError when it changed since ``base_hash``.
-        ``materials`` as for ``create_study_build``."""
-        body = {**self._design_body(graph, study, state, client, materials), **_compact(base_hash=base_hash)}
+        ``materials`` and ``equipment`` as for ``create_study_build``."""
+        body = {**self._design_body(graph, study, state, client, materials, equipment),
+                **_compact(base_hash=base_hash)}
         return self._study_build("PUT", f"{int(build_id)}/", body, params={"force": "true"} if force else None)
 
     def publish_study_build(self, build_id: int, base_hash: str) -> dict:
@@ -4211,12 +4219,13 @@ class PrismaAPIv2:
 
     def fork_study_build(self, build_id: int, name: str | None = None, graph: dict | None = None,
                          study: dict | None = None, state: dict | None = None,
-                         client: dict | None = None, materials: list[dict] | None = None) -> dict:
+                         client: dict | None = None, materials: list[dict] | None = None,
+                         equipment: list[dict] | None = None) -> dict:
         """A new draft linked to ``build_id``: a copy of it, or the design given. Named ``name`` or '<name> rN'.
-        ``materials`` as for ``create_study_build``."""
+        ``materials`` and ``equipment`` as for ``create_study_build``."""
         body = _compact(name=name, client=client)
-        if graph is not None or state is not None or materials:
-            body.update(self._design_body(graph, study, state, client, materials))
+        if graph is not None or state is not None or materials or equipment:
+            body.update(self._design_body(graph, study, state, client, materials, equipment))
         return self._study_build("POST", f"{int(build_id)}/fork/", body)
 
     def get_study_build_graph(self, build_id: int) -> dict:
@@ -4263,6 +4272,37 @@ class PrismaAPIv2:
         """Store material documents without a study build (team only); ``{"materials": [summary per document]}``."""
         return self._send("post", "/material-definitions/", params={"dry_run": "true"} if dry_run else None,
                           json_body=_json_safe(_compact(materials=materials, client=client))).json()
+
+    # ── Equipment items (/equipment-items/, /equipment-classes/: read only) ───
+    # The physical equipment of cases' flowsheets: one item per (case, node), described with a DEXPI 2.0.1
+    # class (e.g. CentrifugalCompressor) and a PrISMa unit operation type, its configs kept as immutable
+    # records whose fields map onto ontology terms and DEXPI attributes. Items arrive with study builds
+    # (``equipment=`` on create/update/fork_study_build). Needs prisma_cloud >= 0.7.1; older servers answer 404.
+    # Not the TEA equipment library (``get_equipment``, ``get_equipment_item``: /equipment/), which stays.
+
+    def list_equipment_classes(self) -> dict:
+        """The equipment classification: ``{count, records}``, each DEXPI class with its parent and design attributes."""
+        return self._get("/equipment-classes/")
+
+    def list_case_equipment(self, case_id: str | None = None, tag: str | None = None,
+                             equipment_class: str | None = None, group: str | None = None, q: str | None = None,
+                             limit: int = 500, offset: int = 0) -> dict:
+        """Equipment items: ``{count, offset, limit, records}``. ``equipment_class`` also matches its subclasses
+        (``"Compressor"`` lists centrifugal compressors too); ``q`` filters tags (contains)."""
+        return self._get("/equipment-items/", _compact(case_id=case_id, tag=tag, group=group, q=q, limit=limit,
+                                                       offset=offset, **{"class": equipment_class}))
+
+    def get_case_equipment(self, item_id: int) -> dict:
+        """One equipment item with its class, records (newest first) and the study builds that use it."""
+        return self._get(f"/equipment-items/{int(item_id)}/")
+
+    def get_case_equipment_record(self, item_id: int, number: int) -> dict:
+        """One record of an item. ``data`` is parsed from ``data_text``, the exact JSON text the client sent;
+        ``fields`` maps its values onto PrISMa ontology terms and DEXPI attributes."""
+        out = self._get(f"/equipment-items/{int(item_id)}/records/{int(number)}/")
+        if isinstance(out.get("data_text"), str):
+            out["data"] = json.loads(out["data_text"])
+        return out
 
     # ── Curated ontology (/ontologies/, team only to send) ────────────────────
     # A curated ontology folder (PrISMa-Platform-v2's src/ontology today, its

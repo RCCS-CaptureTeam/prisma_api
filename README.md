@@ -269,6 +269,20 @@ fills it (see below). Needs prisma_cloud >= 0.6.33 (`/api/v2/material-definition
 - `get_material_definition_record(name, number)` — `data` parsed from the exact `data_text`; `fields` with ontology terms; needs prisma_cloud >= 0.6.33
 - `send_material_definitions(materials, client=None, dry_run=False)` — without a study build; team only; needs prisma_cloud >= 0.6.33
 
+### Case equipment (equipment items)
+
+The physical equipment of cases' flowsheets, described with the DEXPI 2.0.1 equipment classification
+(Plant/ProcessEquipment: `Compressor`, `CentrifugalCompressor`, `HeatExchanger`, `PressureVessel`, `Fan`, …) and the
+PrISMa ontology's unit operation types. One item per case and node, its configs kept as immutable records whose
+fields map onto PrISMa ontology terms and DEXPI attributes. `prisma-case push|publish|fork` fills it (see below).
+Separate from the TEA equipment library (`get_equipment`, `get_equipment_item`), which is unchanged. Needs
+prisma_cloud >= 0.7.1 (`/api/v2/equipment-items/`); older servers answer 404.
+
+- `list_equipment_classes()` — the DEXPI classes with their parents and design attributes
+- `list_case_equipment(case_id=None, tag=None, equipment_class=None, group=None, q=None, limit=500, offset=0)` — `equipment_class` matches subclasses too
+- `get_case_equipment(item_id)` — the item, its records and the study builds that use it
+- `get_case_equipment_record(item_id, number)` — `data` parsed from the exact `data_text`; `fields` with ontology terms and DEXPI attributes
+
 ### Case bundles and pack builders
 
 - `list_case_studies(name=None, limit=500, offset=0)`
@@ -308,6 +322,12 @@ Push, publish and fork also send the case's materials (`case_sync.materials_of`)
 one); the server stores them in its Material table and `prisma-case` prints one line per material. This needs
 prisma_cloud >= 0.6.33; older servers accept the push but store no materials.
 
+They also send the case's process nodes (`case_sync.equipment_of`): one document per `prisma_v2.process.models.*`
+node, with its config as written and, when an `equipment_resolver` resolves its `$node_config` references
+(PrISMa-Platform-v2 passes one), the resolved config. The server stores them as equipment items and `prisma-case`
+prints one `equipment ...` line per node with its DEXPI class and record. This needs prisma_cloud >= 0.7.1; older
+servers accept the push but store no equipment.
+
 Each push records where the case came from on the build (its Provenance page): the calling tool and, from the
 case's git checkout, the repository name, commit and release tag (`git describe --tags`). Servers before
 prisma_cloud 0.6.27 drop the release tag and the tool version.
@@ -315,7 +335,7 @@ prisma_cloud 0.6.27 drop the release tag and the tool version.
 The link lives in `<name>.cloud.json` next to the case (no secrets). Methods on `api.v2`:
 `study_build_catalogue`, `list_study_builds`, `get_study_build`, `create_study_build`,
 `update_study_build`, `publish_study_build`, `fork_study_build`, `get_study_build_graph`,
-`study_build_timeline`, `set_study_build_status` (all need prisma_cloud >= 0.6.26; older servers answer 404); a 409 raises `PrismaConflictError`. `create/update/fork_study_build` take `materials=[...]` (stored by prisma_cloud >= 0.6.33, ignored by older servers). Details:
+`study_build_timeline`, `set_study_build_status` (all need prisma_cloud >= 0.6.26; older servers answer 404); a 409 raises `PrismaConflictError`. `create/update/fork_study_build` take `materials=[...]` (stored by prisma_cloud >= 0.6.33, ignored by older servers) and `equipment=[...]` (stored by prisma_cloud >= 0.7.1). Details:
 `prisma_api/case_sync.py`.
 
 ### Curated ontology (`prisma-ontology`, team only to send)
@@ -578,3 +598,4 @@ before upgrading for breaking changes and deprecations.
 - 0.4.10: the case study builder methods (`study_build_catalogue`, `list_study_builds`, `get_study_build`, `create_study_build`, `update_study_build`, `publish_study_build`, `fork_study_build`, `get_study_build_graph`, `study_build_timeline`, `set_study_build_status`) and so the `prisma-case` command need prisma_cloud >= 0.6.26; older servers answer 404. They also need a key belonging to an active staff user in the server's case-study-builder team.
 - 0.4.11: the release tag and tool version recorded on case builds by `prisma-case push` / `fork` need prisma_cloud >= 0.6.27 (older servers drop them; nothing else changes). The ontology endpoints behind `prisma-ontology` and `push_ontology`, `send_ontology`, `list_ontologies`, `get_ontology` and `list_ontology_releases` need prisma_cloud >= 0.6.28; older servers answer 404. Sending also needs a key belonging to an active staff user in the server's ontology curators group.
 - 0.5.0: packing ticked files that no manifest source reads as raw files (`prisma-dataset pack` / `send`, kept and publishable on Zenodo but not ingested) needs prisma_cloud >= 0.6.30. The Material table (`list_material_definitions`, `get_material_definition`, `get_material_definition_record`, `send_material_definitions`) and the materials sent by `prisma-case push` / `publish` / `fork` (`materials=` on `create_study_build`, `update_study_build`, `fork_study_build`) need prisma_cloud >= 0.6.33; older servers answer 404 to the material endpoints and accept case pushes without storing their materials. `send_material_definitions` also needs a key belonging to an active staff user in the server's case-study-builder team.
+- 0.5.1: the case equipment endpoints (`list_equipment_classes`, `list_case_equipment`, `get_case_equipment`, `get_case_equipment_record`) and the process nodes sent by `prisma-case push` / `publish` / `fork` (`equipment=` on `create_study_build`, `update_study_build`, `fork_study_build`, and `equipment_resolver`) need prisma_cloud >= 0.7.1; older servers answer 404 to the equipment endpoints and accept case pushes without storing their equipment. Reading needs any API key.

@@ -46,7 +46,7 @@ class FakeServer:
             raise requests.HTTPError("404", response=r)
         return self._out(self.builds[pk])
 
-    def create_study_build(self, graph=None, study=None, client=None, state=None, dry_run=False):
+    def create_study_build(self, graph=None, study=None, client=None, state=None, dry_run=False, **_):
         if dry_run:
             b = {"graph": graph, "study": study or {}}
             return {"dry_run": True, "design_hash": self._hash(b), "fixes": [], "warns": [], "state": b}
@@ -420,7 +420,8 @@ class MaterialServer(FakeServer):
         return [{"name": m["name"], "node_id": m["node_id"], "record": 1 if m.get("data") else None,
                  "record_created": True, "mof": None} for m in materials or []]
 
-    def create_study_build(self, graph=None, study=None, client=None, state=None, dry_run=False, materials=None):
+    def create_study_build(self, graph=None, study=None, client=None, state=None, dry_run=False, materials=None,
+                           **_):
         return {**super().create_study_build(graph, study, client, state, dry_run), "materials": self._stored(materials)}
 
     def update_study_build(self, pk, base_hash, graph=None, study=None, client=None, materials=None, **_):
@@ -466,3 +467,93 @@ def test_study_build_calls_carry_materials_and_the_material_endpoints(api):
     assert api.send_material_definitions(docs[:1])["materials"][0]["name"] == "LAGNAK_clean"
     with pytest.raises(ValueError):
         api.create_study_build(state={}, materials=docs)
+
+
+# ── Equipment sent with the case ─────────────────────────────────────────────
+
+def equipment_graph():
+    doc = graph()
+    doc["graph"]["nodes"] += [
+        {"node_id": "co2_compressor", "model_path": "prisma_v2.process.models.compressor", "role": "downstream",
+         "boundaries": ["co2_capture"], "config": {"process": {"component_class": "CentrifugalCompressor"}}},
+        {"node_id": "drying_cycle", "model_path": "prisma_v2.process.models.adsorber",
+         "config": {"process": {"$node_config": "contactor"}}},
+        {"node_id": "desiccant_material", "model_path": "prisma_v2.materials", "config": {"material": DESICCANT}}]
+    return doc
+
+
+def resolve(node, graph):
+    return {"process": {"resolved_from": node["config"]["process"]["$node_config"]}}
+
+
+def test_equipment_of_sends_process_nodes_and_resolves_references():
+    docs = {d["node_id"]: d for d in cs.equipment_of(equipment_graph(), resolve)}
+    assert set(docs) == {"contactor", "co2_compressor", "drying_cycle"}
+    assert docs["co2_compressor"]["boundaries"] == ["co2_capture"] and "data" not in docs["co2_compressor"]
+    cycle = docs["drying_cycle"]
+    assert cycle["config"] == {"process": {"$node_config": "contactor"}}
+    assert cycle["data"] == {"process": {"resolved_from": "contactor"}} and cycle["resolved"] is True
+    assert json.loads(cycle["data_text"]) == cycle["data"]
+    assert "data" not in {d["node_id"]: d for d in cs.equipment_of(equipment_graph())}["drying_cycle"]
+    with pytest.raises(cs.SyncError):
+        cs.equipment_of(equipment_graph(), lambda node, graph: [1])
+
+
+class EquipmentServer(FakeServer):
+    """The fake server, recording the equipment each call sends and answering as the server does."""
+
+    def __init__(self):
+        super().__init__()
+        self.sent = []
+
+    def _stored(self, equipment):
+        self.sent.append(equipment)
+        return [{"tag": e["node_id"], "node_id": e["node_id"], "class": "Compressor", "lumped_classes": [],
+                 "record": 1, "record_created": True, "resolved": bool(e.get("resolved")),
+                 "legacy_equipment": None} for e in equipment or []]
+
+    def create_study_build(self, graph=None, study=None, client=None, state=None, dry_run=False, equipment=None, **_):
+        return {**super().create_study_build(graph, study, client, state, dry_run), "equipment": self._stored(equipment)}
+
+    def fork_study_build(self, pk, name=None, graph=None, study=None, client=None, equipment=None, **_):
+        out = FakeServer.create_study_build(self, graph, study, client)
+        self.builds[out["id"]]["forked_from"] = pk
+        return {**out, "equipment": self._stored(equipment)}
+
+
+def test_push_and_fork_send_the_case_equipment(case, capsys):
+    case.write_text(json.dumps(equipment_graph(), indent=2) + "\n")
+    srv = EquipmentServer()
+    entry = cs.push(srv, case, equipment_resolver=resolve)
+    assert [e["node_id"] for e in srv.sent[0]] == ["contactor", "co2_compressor", "drying_cycle"]
+    assert entry["equipment"][2]["resolved"] is True
+    assert "equipment" not in json.loads(cs.link_path(case).read_text())["targets"]["dev:8021"]
+    out = cs.fork(srv, case, name="snapshot", equipment_resolver=resolve)
+    assert out["build_id"] == 2 and len(out["equipment"]) == 3
+    cs._print_entry("forked", out, type("Args", (), {"json": False})())
+    assert "equipment drying_cycle: Compressor, record 1 (new), resolved" in capsys.readouterr().out
+
+
+@resp_lib.activate
+def test_study_build_calls_carry_equipment_and_the_equipment_endpoints(api):
+    docs = cs.equipment_of(equipment_graph(), resolve)
+    resp_lib.add(resp_lib.POST, BASE, json={"id": 1, "equipment": []}, status=201,
+                 match=[resp_lib.matchers.json_params_matcher({"graph": equipment_graph(), "equipment": docs})])
+    resp_lib.add(resp_lib.POST, BASE + "4/fork/", json={"id": 5}, status=201,
+                 match=[resp_lib.matchers.json_params_matcher({"name": "N", "graph": equipment_graph(),
+                                                               "equipment": docs})])
+    eq = "https://prisma-platform.org/api/v2/equipment-items/"
+    resp_lib.add(resp_lib.GET, eq, json={"count": 1, "records": [{"tag": "co2_compressor"}]},
+                 match=[resp_lib.matchers.query_param_matcher({"case_id": "dac_min", "class": "Compressor",
+                                                               "limit": "500", "offset": "0"})])
+    resp_lib.add(resp_lib.GET, eq + "7/records/1/", json={"data": {"a": 5}, "data_text": '{"a": 5.0}'})
+    resp_lib.add(resp_lib.GET, "https://prisma-platform.org/api/v2/equipment-classes/",
+                 json={"count": 1, "records": [{"name": "Fan", "parent": "ProcessEquipment"}]})
+    assert api.create_study_build(graph=equipment_graph(), equipment=docs)["id"] == 1
+    assert api.fork_study_build(4, name="N", graph=equipment_graph(), equipment=docs)["id"] == 5
+    assert api.list_case_equipment(case_id="dac_min", equipment_class="Compressor")["count"] == 1
+    record = api.get_case_equipment_record(7, 1)
+    assert record["data"] == {"a": 5.0} and isinstance(record["data"]["a"], float)
+    assert api.list_equipment_classes()["records"][0]["name"] == "Fan"
+    with pytest.raises(ValueError):
+        api.create_study_build(state={}, equipment=docs)
