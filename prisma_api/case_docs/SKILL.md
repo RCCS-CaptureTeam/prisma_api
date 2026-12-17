@@ -76,6 +76,13 @@ and report the `edit_url` / `study_url` the command prints.
 - `prisma-case link <case.json> <build_id> <server>` — attach a case to a build drawn on the page.
 - `prisma-case unlink <case.json> <server>`.
 - `prisma-case catalogue <server> --json` — node types, model paths, outputs, locations, templates.
+- `prisma-case library <case.json> <server>` — write `<name>.library.json`: the build with each stored
+  material and node config replaced by a link (`{"$material": name, "record": n, "hash": "e55a91"}`). A library
+  file is sent like the case. For values written next to a link, the client does this: redundant ones (a), it
+  reports and drops; changed (b) and new (c) ones, it asks once about and saves the answer in
+  `<name>.library-answers.json`. When it asks, put the question to the user, then re-run with
+  `--overrides accept|reject`. Accepted values become a new record derived from the linked one, and the
+  record's provenance tells the story. Report the `story` and `history` lines.
 
 Pull refuses builds with nodes that have no platform model yet (`placeholders`): the local runner cannot run
 them. Tell the user which nodes; pass `--allow-placeholders` only if they ask.

@@ -4232,6 +4232,23 @@ class PrismaAPIv2:
         """The build as ``{graph, study, placeholders, design_hash}``: a process-graph document to pull locally."""
         return self._study_build("GET", f"{int(build_id)}/graph/")
 
+    def get_study_build_library(self, build_id: int) -> dict:
+        """The build's library form as ``{graph, study, refs, placeholders, design_hash}``: the graph of
+        ``get_study_build_graph`` with each material block and equipment config that a stored record gives back
+        replaced by a link to it (``{"$material": name, "record", "hash"}``, ``{"$equipment": "<case>/<tag>", ...}``).
+        Needs prisma_cloud with the library form; older servers answer 404."""
+        return self._study_build("GET", f"{int(build_id)}/library/")
+
+    def resolve_library_refs(self, refs: list[dict]) -> list[dict]:
+        """The record each library link names, in order: ``{"ok": true, "kind", "name", "record", "content_hash",
+        "hash", "data", "data_text", "history", "note", ...}`` (``data`` parsed from the exact ``data_text``) or
+        ``{"ok": false, "error"}``. Read only; any API key."""
+        out = self._send("post", "/library-refs/", json_body=_json_safe({"refs": refs})).json().get("refs") or []
+        for r in out:
+            if isinstance(r.get("data_text"), str):
+                r["data"] = json.loads(r["data_text"])
+        return out
+
     def study_build_timeline(self, build_id: int, snapshots: bool = False) -> dict:
         """The build's change log, oldest first."""
         return self._study_build("GET", f"{int(build_id)}/timeline/",

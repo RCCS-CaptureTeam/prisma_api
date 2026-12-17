@@ -332,9 +332,34 @@ Each push records where the case came from on the build (its Provenance page): t
 case's git checkout, the repository name, commit and release tag (`git describe --tags`). Servers before
 prisma_cloud 0.6.27 drop the release tag and the tool version.
 
+#### Library form
+
+`prisma-case library <case>` writes `<name>.library.json` next to the case. It is the build's flowsheet with
+each material block and node config that the server holds as a record replaced by a link, such as
+`{"$material": "LAGNAK_clean", "record": 1, "hash": "e55a91"}` or
+`{"$equipment": "dac_min/feed_fan", "record": 2, "hash": "01f069", "history": "r2 derived from r1 …"}`.
+`hash` is the shortest unshared prefix of at least 6 characters of the record's content hash. It names the
+content on any server, while `record` names it only on that one. Blocks with no exact record stay written out.
+`pull` keeps a library file in the library form.
+
+A library file can be sent like the case: `push`, `publish` and `fork`. The client expands each link from the
+server (`resolve_library_refs`), so the build is stored verbose. It compares each value written next to a
+link with the record:
+
+- **(a) Redundant:** the record holds the same value. It is reported, dropped, and removed from the file.
+- **(b) Changed and (c) added:** you are asked once. The answer is saved in `<name>.library-answers.json`
+  for later runs. Without a terminal, pass `--overrides accept|reject`; otherwise the command stops with
+  exit 2. **Yes:** the server stores a new record derived from the linked one, with provenance
+  (`derived_from`, `changes`, `decision`, `story`). The library file comes back linked to it, with a
+  `history` line. **No:** the record's values are sent, and the file is rewritten without yours.
+
+A store material (`"source": "local"`, …) cannot take changed values; write its block out in full. The link
+file records both forms (`source_hash` of the verbose form sent, `library_hash`). Details:
+`prisma_api/library.py`. This needs a prisma_cloud with `/api/v2/library-refs/`.
+
 The link lives in `<name>.cloud.json` next to the case (no secrets). Methods on `api.v2`:
 `study_build_catalogue`, `list_study_builds`, `get_study_build`, `create_study_build`,
-`update_study_build`, `publish_study_build`, `fork_study_build`, `get_study_build_graph`,
+`update_study_build`, `publish_study_build`, `fork_study_build`, `get_study_build_graph`, `get_study_build_library`, `resolve_library_refs`,
 `study_build_timeline`, `set_study_build_status` (all need prisma_cloud >= 0.6.26; older servers answer 404); a 409 raises `PrismaConflictError`. `create/update/fork_study_build` take `materials=[...]` (stored by prisma_cloud >= 0.6.33, ignored by older servers) and `equipment=[...]` (stored by prisma_cloud >= 0.7.1). Details:
 `prisma_api/case_sync.py`.
 
