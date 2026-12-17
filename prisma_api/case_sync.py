@@ -28,11 +28,17 @@ A block written in full is sent as it is. A block that only names a material and
 (``{"material_id": ..., "source": "local"}``) is sent with the data the caller's ``material_reader``
 reads for it (PrISMa-Platform-v2 passes one for its local material files), or named only without one.
 
+Equipment: push, publish and fork also send one document per process node of the case (``equipment_of``),
+which the server keeps as equipment items described with DEXPI classes (``api.v2.list_case_equipment``). A
+node's config is sent as written; with the caller's ``equipment_resolver`` (PrISMa-Platform-v2 passes one)
+its references to other nodes' configs (``{"$node_config": ...}``) are sent resolved as well.
+
     check(api, case)                    -> Status
     push(api, case, publish=False)      -> link entry (creates or updates the draft; publishes)
     pull(api, case)                     -> link entry (writes the case and study files)
     fork(api, case, name=None)          -> link entry (a new draft from the local case)
     materials_of(graph, reader=None)    -> the material documents sent with the case
+    equipment_of(graph, resolver=None)  -> the equipment documents sent with the case
 
 Command line (``prisma-case``)::
 
@@ -63,6 +69,8 @@ import requests
 GRAPH_FORMAT = "prisma_v2.flowsheet.process_graph.v6"
 #: Keys of a material block that only names a material and where to read it, without its data.
 MATERIAL_POINTER_KEYS = frozenset({"material_id", "source", "water_source", "material_type", "property_basis"})
+#: Model paths whose nodes are equipment: process unit models (not materials, TEA, LCA or utility factories).
+EQUIPMENT_MODEL_PREFIXES = ("prisma_v2.process.models.",)
 STUDY_KEYS = ("name", "desc", "locs", "time", "scen", "tea", "lca", "kpis", "samp", "group", "systems", "system_name")
 LINK_SUFFIX = ".cloud.json"
 DOCS = Path(__file__).parent / "case_docs"
@@ -240,6 +248,46 @@ def _with_materials(graph: dict, reader) -> dict:
     return {"materials": docs} if docs else {}
 
 
+def _has_refs(x) -> bool:
+    if isinstance(x, dict):
+        return "$node_config" in x or any(_has_refs(v) for v in x.values())
+    if isinstance(x, list):
+        return any(_has_refs(v) for v in x)
+    return False
+
+
+def equipment_of(graph: dict, resolver=None) -> list[dict]:
+    """One document per process node of the graph (``EQUIPMENT_MODEL_PREFIXES``), as the server's equipment
+    items take it: node id, model path, role, boundaries and the config as written.
+
+    A config holding references to other nodes' configs (``{"$node_config": ...}``) is also sent resolved when
+    ``resolver(node, graph)`` is given: it returns the node's config with the references replaced (None to send
+    the config as written), and the document carries it as ``data`` with ``resolved: true``.
+    """
+    out = []
+    for node in ((graph or {}).get("graph") or {}).get("nodes") or []:
+        path = node.get("model_path") if isinstance(node, dict) else None
+        if not isinstance(path, str) or not path.startswith(EQUIPMENT_MODEL_PREFIXES):
+            continue
+        config = node.get("config") if isinstance(node.get("config"), dict) else {}
+        doc = {"node_id": node.get("node_id"), "model_path": path, "role": node.get("role") or "",
+               "boundaries": list(node.get("boundaries") or []), "config": config}
+        if resolver is not None and _has_refs(config):
+            data = resolver(node, graph)
+            if data is not None:
+                if not isinstance(data, dict):
+                    raise SyncError(f"equipment resolver gave no config object for {node.get('node_id')!r}")
+                doc.update({"data": data, "data_text": json.dumps(data, ensure_ascii=False), "resolved": True})
+        out.append(doc)
+    return out
+
+
+def _with_equipment(graph: dict, resolver) -> dict:
+    """``{"equipment": [...]}`` for a study-build call, or {} when the case has no process node."""
+    docs = equipment_of(graph, resolver)
+    return {"equipment": docs} if docs else {}
+
+
 def merge_graph(local: dict, remote: dict) -> dict:
     """``remote`` laid out like ``local``: local key order and node/edge order kept, so a pull diffs minimally."""
     def ordered(old: dict, new: dict) -> dict:
@@ -364,18 +412,19 @@ def _entry(build: dict, lhash: str, history: list | None = None) -> dict:
 
 def push(api, case: str | Path, study: str | Path | None = None, publish: bool = False,
          overwrite: bool = False, tool: str = "prisma_api", tool_version: str | None = None,
-         material_reader=None) -> dict:
+         material_reader=None, equipment_resolver=None) -> dict:
     """Create the draft (unlinked/missing) or update it (local ahead / in sync), then publish if asked.
 
     Raises SyncError when the status needs another action (pull or fork); ``overwrite`` replaces a draft that
     changed online with the local case. The case's materials go with it (``materials_of`` with
-    ``material_reader``). Returns the new link entry, with ``materials`` as the server stored them when sent."""
+    ``material_reader``), and its process nodes (``equipment_of`` with ``equipment_resolver``). Returns the new
+    link entry, with ``materials`` and ``equipment`` as the server stored them when sent."""
     v2 = getattr(api, "v2", api)
     case = Path(case)
     st = check(api, case, study)
     graph, settings = load_case(case, study)
     client = _client_info(case, graph, st.local_hash, tool, tool_version)
-    materials = _with_materials(graph, material_reader)
+    materials = {**_with_materials(graph, material_reader), **_with_equipment(graph, equipment_resolver)}
     history = (st.link or {}).get("history")
     if st.state in ("unlinked", "missing"):
         if st.state == "missing":
@@ -395,7 +444,7 @@ def push(api, case: str | Path, study: str | Path | None = None, publish: bool =
                                           **materials)
     else:
         raise SyncError(f"{st.message}: {' / '.join(st.actions) or 'nothing to push'}")
-    stored = build.get("materials")
+    stored = {k: build[k] for k in ("materials", "equipment") if build.get(k) is not None}
     if publish and build["status"] == "draft":
         if build.get("fixes"):
             write_link(case, st.target, _entry(build, st.local_hash, history))
@@ -403,7 +452,7 @@ def push(api, case: str | Path, study: str | Path | None = None, publish: bool =
         build = v2.publish_study_build(build["id"], build["design_hash"])
     entry = _entry(build, st.local_hash, history)
     write_link(case, st.target, entry)
-    return {**entry, "materials": stored} if stored is not None else entry
+    return {**entry, **stored}
 
 
 def pull(api, case: str | Path, study: str | Path | None = None, allow_placeholders: bool = False,
@@ -447,9 +496,9 @@ def pull(api, case: str | Path, study: str | Path | None = None, allow_placehold
 
 def fork(api, case: str | Path, study: str | Path | None = None, name: str | None = None,
          publish: bool = False, tool: str = "prisma_api", tool_version: str | None = None,
-         material_reader=None) -> dict:
+         material_reader=None, equipment_resolver=None) -> dict:
     """A new draft from the local case, forked from the linked build (kept as it is); the link moves to it.
-    The case's materials go with it, as for ``push``."""
+    The case's materials and process nodes go with it, as for ``push``."""
     v2 = getattr(api, "v2", api)
     case = Path(case)
     st = check(api, case, study)
@@ -458,8 +507,9 @@ def fork(api, case: str | Path, study: str | Path | None = None, name: str | Non
     graph, settings = load_case(case, study)
     build = v2.fork_study_build(st.build["id"], name=name, graph=graph, study=settings,
                                 client=_client_info(case, graph, st.local_hash, tool, tool_version),
-                                **_with_materials(graph, material_reader))
-    stored = build.get("materials")
+                                **_with_materials(graph, material_reader),
+                                **_with_equipment(graph, equipment_resolver))
+    stored = {k: build[k] for k in ("materials", "equipment") if build.get(k) is not None}
     history = (st.link.get("history") or []) + [st.build["id"]]
     if publish:
         if build.get("fixes"):
@@ -468,7 +518,7 @@ def fork(api, case: str | Path, study: str | Path | None = None, name: str | Non
         build = v2.publish_study_build(build["id"], build["design_hash"])
     entry = _entry(build, st.local_hash, history)
     write_link(case, st.target, entry)
-    return {**entry, "materials": stored} if stored is not None else entry
+    return {**entry, **stored}
 
 
 def link(api, case: str | Path, build_id: int) -> dict:
@@ -537,13 +587,19 @@ def _print_entry(verb: str, entry: dict, args) -> None:
         record = (f"record {m['record']}" + (" (new)" if m.get("record_created") else "")) if m.get("record") \
             else "named only"
         print(f"  material {m['name']} ({m['node_id']}): {record}" + (f", MOF {m['mof']}" if m.get("mof") else ""))
+    for e in entry.get("equipment") or []:
+        what = e.get("class") or ("lumps " + ", ".join(e["lumped_classes"]) if e.get("lumped_classes") else "no class")
+        record = f"record {e['record']}" + (" (new)" if e.get("record_created") else "")
+        print(f"  equipment {e['tag']}: {what}, {record}" + (", resolved" if e.get("resolved") else "")
+              + (f", Equipment {e['legacy_equipment']}" if e.get("legacy_equipment") else ""))
 
 
 def main(argv: list[str] | None = None, tool: str = "prisma_api", tool_version: str | None = None,
-         material_reader=None) -> int:
+         material_reader=None, equipment_resolver=None) -> int:
     """The prisma-case command. ``tool`` names the caller in the build's provenance (e.g. "prisma-v2") and
     ``tool_version`` its installed version; the case's repo, commit and release tag are read from its git checkout.
-    ``material_reader`` reads the data of a material block that names a store (see ``materials_of``)."""
+    ``material_reader`` reads the data of a material block that names a store (see ``materials_of``);
+    ``equipment_resolver`` resolves a process node's references to other nodes' configs (see ``equipment_of``)."""
     parser = argparse.ArgumentParser(prog="prisma-case", description=__doc__.strip().split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -666,11 +722,11 @@ def main(argv: list[str] | None = None, tool: str = "prisma_api", tool_version: 
             if st.state in ("online_ahead", "diverged") or st.state == "local_ahead" and "fork" in st.actions:
                 choice = _ask(st, [a for a in st.actions if a in ("fork", "pull", "overwrite")], args)
                 if choice == "fork":
-                    _print_entry("forked", fork(api, args.case, args.study, args.name, publish, tool=tool, tool_version=tool_version, material_reader=material_reader), args)
+                    _print_entry("forked", fork(api, args.case, args.study, args.name, publish, tool=tool, tool_version=tool_version, material_reader=material_reader, equipment_resolver=equipment_resolver), args)
                 elif choice == "pull":
                     _print_entry("pulled", pull(api, args.case, args.study, force=st.state == "diverged"), args)
                 elif choice == "overwrite":
-                    _print_entry("pushed", push(api, args.case, args.study, publish, overwrite=True, tool=tool, tool_version=tool_version, material_reader=material_reader), args)
+                    _print_entry("pushed", push(api, args.case, args.study, publish, overwrite=True, tool=tool, tool_version=tool_version, material_reader=material_reader, equipment_resolver=equipment_resolver), args)
                 else:
                     print(f"{st.state}: {st.message}. Nothing done; choose with --on-conflict "
                           f"{'|'.join(st.actions)}", file=sys.stderr)
@@ -682,7 +738,7 @@ def main(argv: list[str] | None = None, tool: str = "prisma_api", tool_version: 
                     st.build, _client_info(Path(args.case), graph, st.local_hash, tool, tool_version))
                 if not changes:
                     if st.link.get("design_hash") != st.build["design_hash"]:
-                        push(api, args.case, args.study, tool=tool, tool_version=tool_version, material_reader=material_reader)  # link only
+                        push(api, args.case, args.study, tool=tool, tool_version=tool_version, material_reader=material_reader, equipment_resolver=equipment_resolver)  # link only
                     print(f"in step with build {st.build['id']} ({st.build['status']}): nothing to send")
                     return 0
                 what = f"refresh draft {st.build['id']}'s provenance (" + ", ".join(
@@ -692,7 +748,7 @@ def main(argv: list[str] | None = None, tool: str = "prisma_api", tool_version: 
             if not _confirm(f"{what}{' and publish it' if publish else ''} on {st.target}?", args):
                 print("Nothing sent (pass --yes to skip this question).", file=sys.stderr)
                 return 2
-            _print_entry("published" if publish else "pushed", push(api, args.case, args.study, publish, tool=tool, tool_version=tool_version, material_reader=material_reader), args)
+            _print_entry("published" if publish else "pushed", push(api, args.case, args.study, publish, tool=tool, tool_version=tool_version, material_reader=material_reader, equipment_resolver=equipment_resolver), args)
             return 0
 
         if args.command == "pull":
@@ -709,7 +765,7 @@ def main(argv: list[str] | None = None, tool: str = "prisma_api", tool_version: 
             if not _confirm(f"send {args.case} as a new draft forked from build {(st.build or {}).get('id')}?", args):
                 print("Nothing sent.", file=sys.stderr)
                 return 2
-            _print_entry("forked", fork(api, args.case, args.study, args.name, args.publish, tool=tool, tool_version=tool_version, material_reader=material_reader), args)
+            _print_entry("forked", fork(api, args.case, args.study, args.name, args.publish, tool=tool, tool_version=tool_version, material_reader=material_reader, equipment_resolver=equipment_resolver), args)
             return 0
     except (SyncError, PrismaConflictError) as exc:
         print(exc, file=sys.stderr)
