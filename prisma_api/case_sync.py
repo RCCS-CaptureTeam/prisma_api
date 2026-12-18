@@ -20,7 +20,14 @@ the two last agreed. From those, ``check`` tells:
     missing       the linked build is gone            -> push creates a new one
 
 Nothing is overwritten unseen: updates send the design hash last seen and the server refuses
-(409) when the build moved on. The local files are only written by ``pull``.
+(409) when the build moved on. The local case file is only written by ``pull``.
+
+Revisions and forks: each build carries one integer ``revision`` (1 when created). ``revise`` sends the local
+case as the build's next revision: a draft is updated in place, a published build is revised into a new draft
+``revision_of`` it. ``fork`` sends it as a new draft, revision 1, ``forked_from`` the build (at
+``forked_from_revision``). ``fork_to_local`` brings the build down as a new case folder, linked to a new draft
+forked from it. The link entry keeps the build's revision and relations. ``merge3`` merges the local and online
+edits of a case against the form both last agreed on (``<name>.verbose.json``).
 
 Materials: push, publish and fork also send one document per material block of the case
 (``materials_of``), which the server keeps in its Material table (``api.v2.list_material_definitions``).
@@ -51,6 +58,10 @@ flag names).
     push(api, case, publish=False)      -> link entry (creates or updates the draft; publishes)
     pull(api, case)                     -> link entry (writes the case and study files)
     fork(api, case, name=None)          -> link entry (a new draft from the local case)
+    revise(api, case)                   -> link entry (the build's next revision from the local case)
+    touch(api, case)                    -> link entry (an in-step case: synced_at updated, nothing sent)
+    fork_to_local(api, case, name)      -> link entry of a new case <cases>/<name>/<name>.json
+    merge3(base, local, online)         -> (merged document, conflicts)
     library(api, case)                  -> writes <name>.library.json from the linked build
     round_trip_forms(api, case)         -> writes <name>.verbose.json and <name>.library.json
     auto_sync(case)                     -> sends the case and writes both forms; warns instead of raising
@@ -452,9 +463,18 @@ def check(api, case: str | Path, study: str | Path | None = None) -> Status:
 
 # ── Operations ────────────────────────────────────────────────────────────────
 
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
 def _entry(build: dict, lhash: str, history: list | None = None) -> dict:
+    """The link to ``build``: its id, status, hashes, revision tag and relations (``revision_of``, ``forked_from``
+    at ``forked_from_revision``, as the server gives them), and when it was synced."""
     entry = {"build_id": build["id"], "status": build["status"], "source_hash": lhash, "design_hash": build["design_hash"],
-             "edit_url": (build.get("urls") or {}).get("edit"), "synced_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+             "edit_url": (build.get("urls") or {}).get("edit"), "synced_at": _now()}
+    for key in ("revision", "revision_of", "forked_from", "forked_from_revision"):
+        if build.get(key) is not None:
+            entry[key] = build[key]
     if build.get("analysis"):
         entry["study_url"] = build["analysis"]["url"]
     if history:
@@ -572,19 +592,9 @@ def pull(api, case: str | Path, study: str | Path | None = None, allow_placehold
     if lib:
         library.write_lock(case, st.target, out.get("refs"))
     spath = Path(study) if study else study_path_for(case) or case.with_name(case.stem + ".study.yaml")
-    raw = {}
-    if spath.is_file():   # as written (system graphs may be paths): local-only keys are kept from it
-        import yaml
-        raw = (json.loads(spath.read_text(encoding="utf-8")) if spath.suffix == ".json"
-               else yaml.safe_load(spath.read_text(encoding="utf-8"))) or {}
-    settings = {k: raw[k] for k in ("systems", "system_name") if k in raw}
-    settings.update({k: v for k, v in (out.get("study") or {}).items() if v not in (None, "", [], {})})
+    settings = _online_settings(out, spath)
     _write_json(case, graph)
-    if spath.suffix == ".json":
-        spath.write_text(json.dumps(settings, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    else:
-        import yaml
-        spath.write_text(yaml.safe_dump(settings, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    _write_study(spath, settings)
     graph, settings = load_case(case, spath)
     build = {**st.build, "design_hash": out["design_hash"]}
     if lib:   # the verbose case keeps its hash; the library file's is recorded next to it
@@ -594,6 +604,192 @@ def pull(api, case: str | Path, study: str | Path | None = None, allow_placehold
         entry = _entry(build, source_hash(graph, settings), st.link.get("history"))
     write_link(case, st.target, entry)
     return entry
+
+
+def _online_settings(out: dict, spath: Path) -> dict:
+    """The build's study settings, with the local-only keys (system graphs, as written) of ``spath``."""
+    raw = {}
+    if spath.is_file():
+        import yaml
+        raw = (json.loads(spath.read_text(encoding="utf-8")) if spath.suffix == ".json"
+               else yaml.safe_load(spath.read_text(encoding="utf-8"))) or {}
+    settings = {k: raw[k] for k in ("systems", "system_name") if k in raw}
+    settings.update({k: v for k, v in (out.get("study") or {}).items() if v not in (None, "", [], {})})
+    return settings
+
+
+def _write_study(spath: Path, settings: dict) -> None:
+    if spath.suffix == ".json":
+        spath.write_text(json.dumps(settings, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    else:
+        import yaml
+        spath.write_text(yaml.safe_dump(settings, sort_keys=False, allow_unicode=True), encoding="utf-8")
+
+
+def touch(api, case: str | Path, study: str | Path | None = None) -> dict:
+    """Record that the case was found in step with its build: the link's ``synced_at`` (and the build's status,
+    revision and design hash) updated, nothing sent. Raises SyncError when the case is not in step."""
+    st = check(api, case, study)
+    if st.state != "in_sync":
+        raise SyncError(f"{st.message}: not in step")
+    entry = {**st.link, "status": st.build["status"], "design_hash": st.build["design_hash"], "synced_at": _now()}
+    for key in ("revision", "revision_of", "forked_from", "forked_from_revision"):
+        if st.build.get(key) is not None:
+            entry[key] = st.build[key]
+    write_link(case, st.target, entry)
+    return entry
+
+
+def revise(api, case: str | Path, study: str | Path | None = None, base_hash: str | None = None,
+           publish: bool = False, tool: str = "prisma_api", tool_version: str | None = None,
+           material_reader=None, equipment_resolver=None, overrides: str | None = None,
+           ask=library.ask_terminal) -> dict:
+    """Send the local case as the next revision of its build (the revision tag goes up by one).
+
+    A draft is updated in place, replacing what it holds online (``base_hash``: the design hash the caller
+    showed the user, so a build that changed again since is refused; default the build's current one). A build
+    that cannot change (published) is revised into a new draft, ``revision_of`` it; the link moves to it and the
+    old build joins its ``history``. An unlinked case is pushed (revision 1); one in step is left as it is.
+    Materials, equipment and library forms as for ``push``. Returns the new link entry."""
+    v2 = getattr(api, "v2", api)
+    case = Path(case)
+    st = check(api, case, study)
+    if st.state in ("unlinked", "missing", "in_sync"):
+        return push(api, case, study, publish=publish, tool=tool, tool_version=tool_version,
+                    material_reader=material_reader, equipment_resolver=equipment_resolver,
+                    overrides=overrides, ask=ask)
+    graph, settings = load_case(case, study)
+    plan = _prepare(v2, case, graph, overrides, ask)
+    graph = plan.graph if plan else graph
+    derived = plan.derived if plan else None
+    body = {"graph": graph, "study": settings, "client": _client_info(case, graph, st.local_hash, tool, tool_version),
+            **_with_materials(graph, material_reader, derived), **_with_equipment(graph, equipment_resolver, derived)}
+    history = st.link.get("history")
+    if st.build["status"] == "draft":
+        build = v2.update_study_build(st.build["id"], base_hash or st.build["design_hash"], **body)
+    else:
+        build = v2.revise_study_build(st.build["id"], **body)
+        history = (history or []) + [st.build["id"]]
+    stored = {k: build[k] for k in ("materials", "equipment") if build.get(k) is not None}
+    if publish and build["status"] == "draft":
+        if build.get("fixes"):
+            write_link(case, st.target, _entry(build, st.local_hash, history))
+            raise SyncError(f"revision {build.get('revision')} of build {build['id']} saved but not published: "
+                            f"{build['fixes'][0]}")
+        build = v2.publish_study_build(build["id"], build["design_hash"])
+    entry = _entry(build, st.local_hash, history)
+    lib = _after_library_send(v2, case, build, settings, plan, entry) if plan else None
+    write_link(case, st.target, entry)
+    return {**entry, **stored, **({"library": lib} if lib else {})}
+
+
+def fork_to_local(api, case: str | Path, name: str, study: str | Path | None = None, tool: str = "prisma_api",
+                  tool_version: str | None = None, material_reader=None, equipment_resolver=None) -> dict:
+    """Bring the linked build down as a new case: ``<cases>/<name>/<name>.json`` (and its study settings) next
+    to the case's folder, laid out like the case, its ``template_id`` ``name``. On the server it becomes a new
+    draft ``forked_from`` the build (at its revision), and the new case links to it. The case and its build
+    are left as they are. Returns the new case's link entry, with ``path``."""
+    v2 = getattr(api, "v2", api)
+    case = Path(case)
+    if not name or not name.isascii() or not name.replace("_", "").isalnum():
+        raise SyncError(f"{name!r} is not a case name (letters, digits and underscores)")
+    st = check(api, case, study)
+    if st.state in ("unlinked", "missing"):
+        raise SyncError(f"{st.message}: nothing to fork from")
+    new_case = case.parent.parent / name / f"{name}.json"
+    if new_case.parent.exists():
+        raise SyncError(f"{new_case.parent} exists: choose another name")
+    out = v2.get_study_build_graph(st.build["id"])
+    local, _ = load_case(case, study)
+    graph = merge_graph(out["graph"] if library.is_library(local) else local, out["graph"])
+    if "template_id" in graph:
+        graph["template_id"] = name
+    spath = Path(study) if study else study_path_for(case) or case.with_name(case.stem + ".study.yaml")
+    settings = _online_settings(out, spath)
+    new_case.parent.mkdir(parents=True)
+    _write_json(new_case, graph)
+    _write_study(new_case.with_name(f"{name}.study.json" if spath.suffix == ".json" else f"{name}.study.yaml"), settings)
+    graph, settings = load_case(new_case)
+    lhash = source_hash(graph, settings)
+    build = v2.fork_study_build(st.build["id"], graph=graph, study=settings,
+                                client=_client_info(new_case, graph, lhash, tool, tool_version),
+                                **_with_materials(graph, material_reader), **_with_equipment(graph, equipment_resolver))
+    stored = {k: build[k] for k in ("materials", "equipment") if build.get(k) is not None}
+    entry = _entry(build, lhash, [st.build["id"]])
+    write_link(new_case, st.target, entry)
+    return {**entry, **stored, "path": str(new_case)}
+
+
+_MISSING = object()
+
+
+def _item_key(item):
+    if isinstance(item, dict) and "node_id" in item:
+        return ("node", item["node_id"])
+    if isinstance(item, dict) and "src_node_id" in item:
+        return ("edge", item.get("src_node_id"), item.get("dst_node_id"), item.get("stream_id"))
+    return None
+
+
+def _keyed(value):
+    """A list of nodes or edges as ``{key: item}`` (None for any other value)."""
+    if not isinstance(value, list) or not all(_item_key(x) for x in value):
+        return None
+    out = {_item_key(x): x for x in value}
+    return out if len(out) == len(value) else None
+
+
+def _like(value, layout):
+    """``value`` with the key order (and node/edge order) of ``layout`` where the two have the same keys."""
+    if isinstance(value, dict) and isinstance(layout, dict):
+        return {k: _like(value[k], layout.get(k)) for k in [k for k in layout if k in value] + [k for k in value if k not in layout]}
+    kv, kl = _keyed(value), _keyed(layout)
+    if kv is not None and kl is not None:
+        return [_like(kv[k], kl.get(k)) for k in [k for k in kl if k in kv] + [k for k in kv if k not in kl]]
+    return value
+
+
+def _same3(a, b) -> bool:
+    return a is b if a is _MISSING or b is _MISSING else library.same(a, b)
+
+
+def merge3(base, local, online, prefer: str | None = None, path: str = "") -> tuple[Any, list[dict]]:
+    """Three-way merge of two edits of one document: ``base`` (as both last agreed, e.g. the verbose form the
+    last sync wrote), ``local`` and ``online``. A value one side changed takes that side's value; one both
+    changed the same way is kept. Objects merge key by key, node and edge lists item by item (by ``node_id``,
+    by source, target and stream), other values whole. Where both sides changed a value differently, the
+    conflict is listed (``{path, base, local, online}``) and ``prefer`` ('local' or 'online') says which
+    side's value is taken (default local). The result keeps local's key and node order. Returns (merged
+    document, conflicts)."""
+    if _same3(local, online):
+        return local, []
+    if _same3(base, local):
+        return (online if local is _MISSING or online is _MISSING else _like(online, local)), []
+    if _same3(base, online):
+        return local, []
+    if isinstance(local, dict) and isinstance(online, dict):
+        b = base if isinstance(base, dict) else {}
+        out, conflicts = {}, []
+        for k in list(local) + [k for k in online if k not in local]:
+            v, c = merge3(b.get(k, _MISSING), local.get(k, _MISSING), online.get(k, _MISSING), prefer,
+                          f"{path}.{k}" if path else str(k))
+            conflicts += c
+            if v is not _MISSING:
+                out[k] = v
+        return out, conflicts
+    kl, ko = _keyed(local), _keyed(online)
+    if kl is not None and ko is not None:
+        kb, items, conflicts = _keyed(base) or {}, [], []
+        for k in list(kl) + [k for k in ko if k not in kl]:
+            label = k[1] if k[0] == "node" else f"{k[1]}->{k[2]}:{k[3]}"
+            v, c = merge3(kb.get(k, _MISSING), kl.get(k, _MISSING), ko.get(k, _MISSING), prefer, f"{path}[{label}]")
+            conflicts += c
+            if v is not _MISSING:
+                items.append(v)
+        return items, conflicts
+    taken = local if prefer != "online" else online if _MISSING in (local, online) else _like(online, local)
+    shown = {side: "(missing)" if v is _MISSING else v for side, v in (("base", base), ("local", local), ("online", online))}
+    return taken, [{"path": path, **shown}]
 
 
 def fork(api, case: str | Path, study: str | Path | None = None, name: str | None = None,

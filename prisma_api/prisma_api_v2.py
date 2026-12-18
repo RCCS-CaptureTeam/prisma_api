@@ -4228,6 +4228,19 @@ class PrismaAPIv2:
             body.update(self._design_body(graph, study, state, client, materials, equipment))
         return self._study_build("POST", f"{int(build_id)}/fork/", body)
 
+    def revise_study_build(self, build_id: int, name: str | None = None, graph: dict | None = None,
+                           study: dict | None = None, state: dict | None = None,
+                           client: dict | None = None, materials: list[dict] | None = None,
+                           equipment: list[dict] | None = None) -> dict:
+        """The next revision of a build that cannot change (published or abandoned): a new draft, revision n + 1,
+        ``revision_of`` the build, with the design given (else a copy). A draft is revised in place with
+        ``update_study_build`` (the server answers 409 here). ``materials`` and ``equipment`` as for
+        ``create_study_build``."""
+        body = _compact(name=name, client=client)
+        if graph is not None or state is not None or materials or equipment:
+            body.update(self._design_body(graph, study, state, client, materials, equipment))
+        return self._study_build("POST", f"{int(build_id)}/revise/", body)
+
     def get_study_build_graph(self, build_id: int) -> dict:
         """The build as ``{graph, study, placeholders, design_hash}``: a process-graph document to pull locally."""
         return self._study_build("GET", f"{int(build_id)}/graph/")

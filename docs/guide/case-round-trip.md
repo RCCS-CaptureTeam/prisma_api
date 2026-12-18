@@ -101,6 +101,23 @@ out = case_sync.round_trip(api, "cases/dac_min/dac_min.json")   # raises where a
 out["action"], out["verbose"], out["library"], out["refs"]
 ```
 
+## Revisions, forks and merges
+
+Each build carries one integer `revision`: 1 when created, one more each time it is sent a changed design.
+The link (`<name>.cloud.json`) keeps the build's revision and relations. Use these when you choose what to
+send yourself (the cloud-sync skill in PrISMa-Platform-v2 asks the user and calls them):
+
+| Call | What it does |
+|---|---|
+| `case_sync.revise(api, case)` | The case becomes the build's next revision. A draft is updated in place. A published build is revised into a new draft whose `revision_of` is the published build. |
+| `case_sync.fork(api, case)` | A new draft, revision 1, `forked_from` the build at `forked_from_revision`. The build stays as it is. |
+| `case_sync.pull(api, case, force=True)` | The build is written over the case file. |
+| `case_sync.fork_to_local(api, case, name)` | The build is written as a new case `<cases>/<name>/<name>.json`, linked to a new draft forked from the build. |
+| `case_sync.touch(api, case)` | A case in step with its build: only the link's `synced_at` is updated. |
+| `case_sync.merge3(base, local, online)` | Merges the local and online edits against `<name>.verbose.json` from the last sync. Returns the merged case and the conflicts. |
+
+`revise` takes `base_hash`, the design hash the user was shown. A build that changed again since then is refused (409).
+
 ## Using the library form
 
 To change values in the library form, write them in the node's `config` in `<name>.library.json`, next to its
