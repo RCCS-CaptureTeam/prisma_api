@@ -4228,9 +4228,56 @@ class PrismaAPIv2:
             body.update(self._design_body(graph, study, state, client, materials, equipment))
         return self._study_build("POST", f"{int(build_id)}/fork/", body)
 
+    def revise_study_build(self, build_id: int, name: str | None = None, graph: dict | None = None,
+                           study: dict | None = None, state: dict | None = None,
+                           client: dict | None = None, materials: list[dict] | None = None,
+                           equipment: list[dict] | None = None) -> dict:
+        """The next revision of a build that cannot change (published or abandoned): a new draft, revision n + 1,
+        ``revision_of`` the build, with the design given (else a copy). A draft is revised in place with
+        ``update_study_build`` (the server answers 409 here). ``materials`` and ``equipment`` as for
+        ``create_study_build``."""
+        body = _compact(name=name, client=client)
+        if graph is not None or state is not None or materials or equipment:
+            body.update(self._design_body(graph, study, state, client, materials, equipment))
+        return self._study_build("POST", f"{int(build_id)}/revise/", body)
+
     def get_study_build_graph(self, build_id: int) -> dict:
         """The build as ``{graph, study, placeholders, design_hash}``: a process-graph document to pull locally."""
         return self._study_build("GET", f"{int(build_id)}/graph/")
+
+    def get_study_build_library(self, build_id: int) -> dict:
+        """The build's library form as ``{graph, study, refs, placeholders, design_hash}``: the graph of
+        ``get_study_build_graph`` with each material block and equipment config that a stored record gives back
+        replaced by a link to it (``{"$material": name, "record", "hash"}``, ``{"$equipment": "<case>/<tag>", ...}``).
+        Needs prisma_cloud with the library form; older servers answer 404."""
+        return self._study_build("GET", f"{int(build_id)}/library/")
+
+    def resolve_library_refs(self, refs: list) -> list[dict]:
+        """The record each library link names, in order: a library name (``"adsorber_0001"``, or a nice name) or a
+        link of the earlier layout (``{"$material": ..., "record", "hash"}``). ``{"ok": true, "kind", "name",
+        "nice_name", "record", "content_hash", "hash", "data", "data_text", "history", "note", ...}`` (``data``
+        parsed from the exact ``data_text``) or ``{"ok": false, "error"}``. Read only; any API key."""
+        out = self._send("post", "/library-refs/", json_body=_json_safe({"refs": refs})).json().get("refs") or []
+        for r in out:
+            if isinstance(r.get("data_text"), str):
+                r["data"] = json.loads(r["data_text"])
+        return out
+
+    def list_library_names(self, q: str | None = None, kind: str | None = None, prefix: str | None = None,
+                           limit: int = 500, offset: int = 0) -> dict:
+        """Library names (``/api/v2/library-names/``): ``{count, offset, limit, records}``, each ``{"name", "serial",
+        "prefix", "nice_name", "kind", "content_hash", ...}``; ``q`` filters serial and nice names (contains)."""
+        return self._get("/library-names/", _compact(q=q, kind=kind, prefix=prefix, limit=limit, offset=offset))
+
+    def get_library_name(self, name: str) -> dict:
+        """One library name (serial or nice) with the records it names."""
+        return self._get(f"/library-names/{quote(name, safe='')}/")
+
+    def rename_library_name(self, name: str, nice_name: str) -> dict:
+        """Set a library name's nice name (unique; letters, digits, underscores and dots). The serial name, which
+        flowsheets link, never changes. Needs the case-study-builder team."""
+        return self._send("patch", f"/library-names/{quote(name, safe='')}/",
+                          json_body={"nice_name": nice_name}).json()
 
     def study_build_timeline(self, build_id: int, snapshots: bool = False) -> dict:
         """The build's change log, oldest first."""

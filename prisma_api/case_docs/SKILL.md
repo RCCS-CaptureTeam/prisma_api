@@ -76,6 +76,19 @@ and report the `edit_url` / `study_url` the command prints.
 - `prisma-case link <case.json> <build_id> <server>` — attach a case to a build drawn on the page.
 - `prisma-case unlink <case.json> <server>`.
 - `prisma-case catalogue <server> --json` — node types, model paths, outputs, locations, templates.
+- `prisma-case roundtrip <case.json> <server>` — send the case if it changed (push, or fork from a published
+  build), then write `<name>.verbose.json` and `<name>.library.json` from its build. Tools may call
+  `case_sync.auto_sync` for this on every case they load; it only warns (`PRISMA_CASE_AUTOSYNC=off` stops it).
+- `prisma-case library <case.json> <server>` — write `<name>.library.json`: the build with each stored
+  material and node config replaced by the record's library name in the node's `library` key
+  (`"library": "adsorber_0001"`: a fixed serial name; users give records nice names on the platform, and a
+  nice name is read too), and `<name>.library.lock.json`, which pins each name to its content. The node's
+  `config` holds only values the case adds to that record. A library file is sent like the case. For values a
+  node's `config` adds to its linked record, the client does this: redundant ones (a), it reports and drops;
+  changed (b) and new (c) ones, it asks once about and saves the answer in
+  `<name>.library-answers.json`. When it asks, put the question to the user, then re-run with
+  `--overrides accept|reject`. Accepted values become a new record derived from the linked one, and the
+  record's provenance tells the story. Report the `story` and `history` lines.
 
 Pull refuses builds with nodes that have no platform model yet (`placeholders`): the local runner cannot run
 them. Tell the user which nodes; pass `--allow-placeholders` only if they ask.

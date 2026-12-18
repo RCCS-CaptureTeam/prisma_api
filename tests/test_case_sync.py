@@ -36,6 +36,8 @@ class FakeServer:
 
     def _out(self, b):
         return {"id": b["id"], "status": b["status"], "design_hash": self._hash(b), "fixes": [], "warns": [],
+                "revision": b.get("revision", 1), "revision_of": b.get("revision_of"),
+                "forked_from": b.get("forked_from"), "forked_from_revision": b.get("forked_from_revision"),
                 "client": b["client"], "state": {"graph": b["graph"], "study": b["study"], "aud": b.get("aud")}, "urls": {"edit": f"http://x/studies/builder-next/{b['id']}/"},
                 "analysis": {"id": 9, "name": "s", "url": "http://x/studies/9/"} if b["status"] == "published" else None}
 
@@ -60,7 +62,10 @@ class FakeServer:
         b = self.builds[pk]
         if b["status"] != "draft" or base_hash != self._hash(b):
             raise PrismaConflictError("409", {"conflict": "online_changed"})
+        before = self._hash(b)
         b.update(graph=copy.deepcopy(graph), study=copy.deepcopy(study or {}), client=client)
+        if self._hash(b) != before:
+            b["revision"] = b.get("revision", 1) + 1
         return self._out(b)
 
     def publish_study_build(self, pk, base_hash):
@@ -70,9 +75,18 @@ class FakeServer:
         return self._out(b)
 
     def fork_study_build(self, pk, name=None, graph=None, study=None, client=None, **_):
+        src = self.builds[pk]
+        out = self.create_study_build(graph if graph is not None else src["graph"],
+                                      study if graph is not None else src["study"], client)
+        self.builds[out["id"]].update(forked_from=pk, forked_from_revision=src.get("revision", 1))
+        return self._out(self.builds[out["id"]])
+
+    def revise_study_build(self, pk, name=None, graph=None, study=None, client=None, **_):
+        src = self.builds[pk]
+        assert src["status"] != "draft", "a draft is revised in place"
         out = self.create_study_build(graph, study, client)
-        self.builds[out["id"]]["forked_from"] = pk
-        return out
+        self.builds[out["id"]].update(revision=src.get("revision", 1) + 1, revision_of=pk)
+        return self._out(self.builds[out["id"]])
 
     def get_study_build_graph(self, pk):
         b = self.builds[pk]
@@ -206,6 +220,94 @@ def test_publish_then_local_change_needs_a_fork(case, server):
     assert entry["build_id"] == 2 and entry["history"] == [1]
     assert server.builds[2]["forked_from"] == 1 and server.builds[2]["study"]["desc"] == "after publishing"
     assert cs.check(server, case).state == "in_sync"
+
+
+def test_revise_updates_a_draft_and_counts_its_revision(case, server):
+    first = cs.push(server, case)
+    assert first["revision"] == 1
+    edit_local(case, desc="revised")
+    entry = cs.revise(server, case)
+    assert (entry["build_id"], entry["revision"]) == (1, 2) and server.builds[1]["study"]["desc"] == "revised"
+    assert cs.read_link(case, "dev:8021")["revision"] == 2 and cs.check(server, case).state == "in_sync"
+
+
+def test_revise_a_published_build_makes_its_next_revision(case, server):
+    cs.push(server, case, publish=True)
+    edit_local(case, desc="after publishing")
+    entry = cs.revise(server, case)
+    assert (entry["build_id"], entry["revision"], entry["revision_of"], entry["history"]) == (2, 2, 1, [1])
+    assert server.builds[1]["status"] == "published" and server.builds[2]["study"]["desc"] == "after publishing"
+    fork = cs.fork(server, case)
+    assert (fork["revision"], fork["forked_from"], fork["forked_from_revision"]) == (1, 2, 2)
+
+
+def test_revise_overwrites_online_changes_seen_by_the_user(case, server):
+    cs.push(server, case)
+    seen = server.get_study_build(1)["design_hash"]
+    server.edit_online(1, desc="online")
+    edit_local(case, desc="local")
+    assert cs.check(server, case).state == "diverged"
+    with pytest.raises(PrismaConflictError):     # the build changed again after the user saw it
+        cs.revise(server, case, base_hash=seen)
+    entry = cs.revise(server, case, base_hash=server.get_study_build(1)["design_hash"])
+    assert entry["revision"] == 2 and server.builds[1]["study"]["desc"] == "local"
+
+
+def test_touch_only_stamps_an_in_step_case(case, server):
+    cs.push(server, case)
+    before = cs.read_link(case, "dev:8021")
+    before["synced_at"] = "2000-01-01T00:00:00+00:00"
+    cs.write_link(case, "dev:8021", before)
+    sent = copy.deepcopy(server.builds)
+    entry = cs.touch(server, case)
+    assert entry["synced_at"] > "2000" and entry["synced_at"] != before["synced_at"]
+    assert {k: v for k, v in entry.items() if k != "synced_at"} == {**{k: v for k, v in before.items() if k != "synced_at"},
+                                                                     "revision": 1}
+    assert server.builds == sent
+    edit_local(case, desc="x")
+    with pytest.raises(cs.SyncError, match="not in step"):
+        cs.touch(server, case)
+
+
+def test_fork_to_local_makes_a_new_case_folder_linked_to_a_fork(case, server):
+    cs.push(server, case)
+    server.edit_online(1, desc="online")
+    original = case.read_text()
+    entry = cs.fork_to_local(server, case, "dac_mini_alt")
+    new = case.parents[1] / "dac_mini_alt" / "dac_mini_alt.json"
+    assert entry["path"] == str(new) and case.read_text() == original
+    doc = json.loads(new.read_text())
+    assert doc["template_id"] == "dac_mini_alt" and doc["graph"] == graph()["graph"]
+    assert "desc: online" in new.with_name("dac_mini_alt.study.yaml").read_text()
+    assert (entry["build_id"], entry["forked_from"], entry["revision"], entry["history"]) == (2, 1, 1, [1])
+    assert cs.check(server, new).state == "in_sync" and cs.check(server, case).state == "online_ahead"
+    with pytest.raises(cs.SyncError, match="exists"):
+        cs.fork_to_local(server, case, "dac_mini_alt")
+    with pytest.raises(cs.SyncError, match="not a case name"):
+        cs.fork_to_local(server, case, "bad-name")
+
+
+def test_merge3_takes_each_sides_changes_and_lists_conflicts():
+    base = graph()
+    local, online = copy.deepcopy(base), copy.deepcopy(base)
+    local["graph"]["nodes"][0]["config"]["hours_per_year"] = 8000          # local only
+    online["graph"]["nodes"][1]["config"]["fan_efficiency"] = 0.8          # online only, a new key
+    online["graph"]["nodes"].append({"node_id": "dryer", "model_path": "m", "config": {}})
+    local["description"], online["description"] = "local", "online"     # both, differently
+    merged, conflicts = cs.merge3(base, local, online)
+    nodes = {n["node_id"]: n for n in merged["graph"]["nodes"]}
+    assert nodes["plant"]["config"]["hours_per_year"] == 8000 and nodes["contactor"]["config"] == {"fan_efficiency": 0.8}
+    assert list(nodes) == ["plant", "contactor", "tea", "dryer"]
+    online["graph"]["nodes"][1] = dict(reversed(list(online["graph"]["nodes"][1].items())))  # the server's key order
+    assert list(cs.merge3(base, local, online)[0]["graph"]["nodes"][1]) == ["node_id", "model_path", "config"]
+    assert conflicts == [{"path": "description", "base": None, "local": "local", "online": "online"}]
+    assert merged["description"] == "local"
+    assert cs.merge3(base, local, online, prefer="online")[0]["description"] == "online"
+    del local["graph"]["nodes"][2]                                         # removed locally, unchanged online
+    merged, _ = cs.merge3(base, local, online)
+    assert [n["node_id"] for n in merged["graph"]["nodes"]] == ["plant", "contactor", "dryer"]
+    online["graph"]["nodes"][0]["config"]["hours_per_year"] = 7000
+    assert cs.merge3(base, local, online)[1][-1]["path"] == "graph.nodes[plant].config.hours_per_year"
 
 
 def test_pull_writes_the_case_in_its_own_layout(case, server):
@@ -358,6 +460,9 @@ def test_publish_fork_graph_and_status_paths(api):
                  match=[resp_lib.matchers.json_params_matcher({"action": "abandon"})])
     assert api.publish_study_build(4, "h")["status"] == "published"
     assert api.fork_study_build(4, name="N")["id"] == 5
+    resp_lib.add(resp_lib.POST, BASE + "4/revise/", json={"id": 6, "revision": 3}, status=201,
+                 match=[resp_lib.matchers.json_params_matcher({"graph": graph(), "study": {}})])
+    assert api.revise_study_build(4, graph=graph(), study={})["revision"] == 3
     assert api.get_study_build_graph(4) == {"graph": {}}
     assert api.set_study_build_status(4, "abandon")["status"] == "abandoned"
 

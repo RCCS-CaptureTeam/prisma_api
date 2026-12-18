@@ -20,7 +20,14 @@ the two last agreed. From those, ``check`` tells:
     missing       the linked build is gone            -> push creates a new one
 
 Nothing is overwritten unseen: updates send the design hash last seen and the server refuses
-(409) when the build moved on. The local files are only written by ``pull``.
+(409) when the build moved on. The local case file is only written by ``pull``.
+
+Revisions and forks: each build carries one integer ``revision`` (1 when created). ``revise`` sends the local
+case as the build's next revision: a draft is updated in place, a published build is revised into a new draft
+``revision_of`` it. ``fork`` sends it as a new draft, revision 1, ``forked_from`` the build (at
+``forked_from_revision``). ``fork_to_local`` brings the build down as a new case folder, linked to a new draft
+forked from it. The link entry keeps the build's revision and relations. ``merge3`` merges the local and online
+edits of a case against the form both last agreed on (``<name>.verbose.json``).
 
 Materials: push, publish and fork also send one document per material block of the case
 (``materials_of``), which the server keeps in its Material table (``api.v2.list_material_definitions``).
@@ -33,10 +40,31 @@ which the server keeps as equipment items described with DEXPI classes (``api.v2
 node's config is sent as written; with the caller's ``equipment_resolver`` (PrISMa-Platform-v2 passes one)
 its references to other nodes' configs (``{"$node_config": ...}``) are sent resolved as well.
 
+Library form: a case may also be kept as ``<name>.library.json`` (``library`` writes it from the linked build),
+whose material blocks and equipment configs are links to the records the platform stores. Push, publish and
+fork of a library-form file expand the links (``prisma_api.library.plan``), report values the file adds to
+them (redundant, changed, added; changed and added need the user's answer, saved in
+``<name>.library-answers.json``), send the verbose form, and rewrite the library file clean, linked to any new
+record. A library file shares the link and study settings of ``<name>.json``.
+
+Automatic round trip: ``auto_sync(case)`` sends the case as a matter of course (a tool calls it whenever it
+reads a case; PrISMa-Platform-v2 does so on every ``load_case``) and writes the server's two forms next to it:
+``<name>.verbose.json`` (every value written out) and ``<name>.library.json`` (links to stored records). The
+case file itself is never rewritten. It never raises: anything that stops it is one ``AutoSyncWarning``.
+``PRISMA_CASE_AUTOSYNC`` = ``off`` | ``dev`` | ``prod`` | ``on`` (default: the server the config's ``dev``
+flag names).
+
     check(api, case)                    -> Status
     push(api, case, publish=False)      -> link entry (creates or updates the draft; publishes)
     pull(api, case)                     -> link entry (writes the case and study files)
     fork(api, case, name=None)          -> link entry (a new draft from the local case)
+    revise(api, case)                   -> link entry (the build's next revision from the local case)
+    touch(api, case)                    -> link entry (an in-step case: synced_at updated, nothing sent)
+    fork_to_local(api, case, name)      -> link entry of a new case <cases>/<name>/<name>.json
+    merge3(base, local, online)         -> (merged document, conflicts)
+    library(api, case)                  -> writes <name>.library.json from the linked build
+    round_trip_forms(api, case)         -> writes <name>.verbose.json and <name>.library.json
+    auto_sync(case)                     -> sends the case and writes both forms; warns instead of raising
     materials_of(graph, reader=None)    -> the material documents sent with the case
     equipment_of(graph, resolver=None)  -> the equipment documents sent with the case
 
@@ -47,6 +75,9 @@ Command line (``prisma-case``)::
     prisma-case push cases/dac_min/dac_min.json --dev --yes      # draft only
     prisma-case pull cases/dac_min/dac_min.json --dev
     prisma-case fork cases/dac_min/dac_min.json --dev --name "DAC min UK r2"
+    prisma-case library cases/dac_min/dac_min.json --dev          # writes dac_min.library.json
+    prisma-case roundtrip cases/dac_min/dac_min.json --dev        # send, then write both forms
+    prisma-case push cases/dac_min/dac_min.library.json --dev --overrides accept
     prisma-case install-skill .                                   # Claude Code skill /prisma-case
 
 Exit codes: 0 done, 1 error, 2 a decision is needed (run without --yes in a terminal, or pass
@@ -55,16 +86,23 @@ Exit codes: 0 done, 1 error, 2 a decision is needed (run without --yes in a term
 from __future__ import annotations
 
 import argparse
+import contextlib
+import copy
 import hashlib
+import io
 import json
+import os
 import subprocess
 import sys
+import warnings
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import requests
+
+from . import library
 
 GRAPH_FORMAT = "prisma_v2.flowsheet.process_graph.v6"
 #: Keys of a material block that only names a material and where to read it, without its data.
@@ -90,7 +128,7 @@ def study_path_for(case: str | Path) -> Path | None:
     """The study sidecar next to the case (``<stem>.study.yaml|yml|json``), or None."""
     case = Path(case)
     for ext in (".study.yaml", ".study.yml", ".study.json"):
-        p = case.with_name(case.stem + ext)
+        p = case.with_name(library.base_stem(case) + ext)   # <name>.library.json shares <name>'s settings
         if p.is_file():
             return p
     return None
@@ -137,7 +175,7 @@ def source_hash(graph: dict, study: dict) -> str:
 
 def link_path(case: str | Path) -> Path:
     case = Path(case)
-    return case.with_name(case.stem + LINK_SUFFIX)
+    return case.with_name(library.base_stem(case) + LINK_SUFFIX)   # shared by <name>.json and <name>.library.json
 
 
 def read_link(case: str | Path, target: str) -> dict | None:
@@ -197,7 +235,7 @@ def _git_repo(folder: Path) -> str | None:
 
 def _client_info(case: Path, graph: dict, lhash: str, tool: str, tool_version: str | None = None) -> dict:
     """The build's provenance link: who sent the case and from which checkout (servers keep the keys they know)."""
-    info = {"tool": tool, "case_id": graph.get("template_id") or case.stem, "source_hash": lhash}
+    info = {"tool": tool, "case_id": graph.get("template_id") or library.base_stem(case), "source_hash": lhash}
     if tool_version:
         info["tool_version"] = str(tool_version)
     for key, value in (("repo", _git_repo(case.parent)), ("git_commit", _git_commit(case.parent)),
@@ -242,9 +280,12 @@ def materials_of(graph: dict, reader=None) -> list[dict]:
     return out
 
 
-def _with_materials(graph: dict, reader) -> dict:
-    """``{"materials": [...]}`` for a study-build call, or {} when the case has no material block."""
+def _with_materials(graph: dict, reader, derived: dict | None = None) -> dict:
+    """``{"materials": [...]}`` for a study-build call, or {} when the case has no material block. ``derived``
+    (``library.Plan.derived``) adds ``derived_from`` and ``decision`` to the blocks a library link changed."""
     docs = materials_of(graph, reader)
+    for d in docs:
+        d.update((derived or {}).get(("material", d["node_id"], d["block_path"])) or {})
     return {"materials": docs} if docs else {}
 
 
@@ -282,10 +323,31 @@ def equipment_of(graph: dict, resolver=None) -> list[dict]:
     return out
 
 
-def _with_equipment(graph: dict, resolver) -> dict:
-    """``{"equipment": [...]}`` for a study-build call, or {} when the case has no process node."""
+def _with_equipment(graph: dict, resolver, derived: dict | None = None) -> dict:
+    """``{"equipment": [...]}`` for a study-build call, or {} when the case has no process node. ``derived`` as
+    for ``_with_materials``."""
     docs = equipment_of(graph, resolver)
+    for d in docs:
+        d.update((derived or {}).get(("equipment", d["node_id"])) or {})
     return {"equipment": docs} if docs else {}
+
+
+def link_slots(local: dict, remote: dict) -> dict:
+    """``local`` with a ``library`` key, before ``config``, in each node to which ``remote`` gives a library link
+    and that has none: laid out by it, the link takes the config's place."""
+    out = copy.deepcopy(local)
+    linked = {n.get("node_id") for n in (remote.get("graph") or {}).get("nodes") or []
+              if isinstance(n, dict) and library.NODE_LINK in n}
+    for n in (out.get("graph") or {}).get("nodes") or []:
+        if not isinstance(n, dict) or n.get("node_id") not in linked or library.NODE_LINK in n or "config" not in n:
+            continue
+        items = list(n.items())
+        n.clear()
+        for k, v in items:
+            if k == "config":
+                n[library.NODE_LINK] = None
+            n[k] = v
+    return out
 
 
 def merge_graph(local: dict, remote: dict) -> dict:
@@ -379,7 +441,8 @@ def check(api, case: str | Path, study: str | Path | None = None) -> Status:
             st.message = f"build {link['build_id']} no longer exists on {target}"
             return st
         raise
-    local_changed = lhash != link.get("source_hash")
+    lib = library.is_library(graph)   # a library file is compared with the library form last written
+    local_changed = lhash != link.get("library_hash" if lib else "source_hash")
     online_changed = st.build["design_hash"] != link.get("design_hash")
     draft = st.build["status"] == "draft"
     where = f"build {st.build['id']} ({st.build['status']})"
@@ -389,7 +452,7 @@ def check(api, case: str | Path, study: str | Path | None = None) -> Status:
     elif local_changed:
         st.state, st.actions = "local_ahead", ["push", "publish"] if draft else ["fork"]
         st.message = f"the local case is ahead of {where}" + ("" if draft else "; a published build cannot change")
-    elif online_changed and not _same_design(v2, st.build, graph, settings):
+    elif online_changed and (lib or not _same_design(v2, st.build, graph, settings)):
         st.state, st.actions = "online_ahead", ["pull"]
         st.message = f"{where} is ahead of the local case (changed on the platform)"
     else:
@@ -400,9 +463,18 @@ def check(api, case: str | Path, study: str | Path | None = None) -> Status:
 
 # ── Operations ────────────────────────────────────────────────────────────────
 
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
 def _entry(build: dict, lhash: str, history: list | None = None) -> dict:
+    """The link to ``build``: its id, status, hashes, revision tag and relations (``revision_of``, ``forked_from``
+    at ``forked_from_revision``, as the server gives them), and when it was synced."""
     entry = {"build_id": build["id"], "status": build["status"], "source_hash": lhash, "design_hash": build["design_hash"],
-             "edit_url": (build.get("urls") or {}).get("edit"), "synced_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+             "edit_url": (build.get("urls") or {}).get("edit"), "synced_at": _now()}
+    for key in ("revision", "revision_of", "forked_from", "forked_from_revision"):
+        if build.get(key) is not None:
+            entry[key] = build[key]
     if build.get("analysis"):
         entry["study_url"] = build["analysis"]["url"]
     if history:
@@ -410,21 +482,62 @@ def _entry(build: dict, lhash: str, history: list | None = None) -> dict:
     return entry
 
 
+def _prepare(v2, case: Path, graph: dict, overrides: str | None, ask) -> library.Plan | None:
+    """The library plan of a library-form case (the verbose graph to send), or None for a verbose case."""
+    if not library.is_library(graph):
+        return None
+    return library.plan(v2, case, graph, ask=ask, policy=overrides)
+
+
+def _write_library(v2, case: str | Path, build_id: int, settings: dict) -> tuple[Path, dict, str]:
+    """Write the build's library form to ``<name>.library.json`` (laid out like the file there, else like the
+    case, each node's ``library`` name in its config's place) and pin its names in ``<name>.library.lock.json``;
+    returns (path, the server's answer, the file's source hash)."""
+    case = Path(case)
+    out = v2.get_study_build_library(build_id)
+    path = library.library_path(case)
+    layout = path if path.is_file() else case
+    try:
+        local = json.loads(layout.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        local = out["graph"]
+    graph = merge_graph(link_slots(local, out["graph"]), out["graph"])
+    _write_json(path, graph)
+    library.write_lock(case, target_of(v2), out.get("refs"))
+    return path, out, source_hash(graph, settings)
+
+
+def _after_library_send(v2, case: Path, build: dict, settings: dict, plan: library.Plan, entry: dict) -> dict:
+    """After a library-form case was sent: rewrite the library file clean (linked to any new record) and point
+    the link at the verbose form sent. Returns what to report under ``library``."""
+    path, out, lhash = _write_library(v2, case, build["id"], settings)
+    entry["source_hash"] = source_hash(plan.graph, settings)
+    entry["library_hash"] = lhash
+    return {"path": str(path), "messages": plan.messages, "refs": out.get("refs") or []}
+
+
 def push(api, case: str | Path, study: str | Path | None = None, publish: bool = False,
          overwrite: bool = False, tool: str = "prisma_api", tool_version: str | None = None,
-         material_reader=None, equipment_resolver=None) -> dict:
+         material_reader=None, equipment_resolver=None, overrides: str | None = None,
+         ask=library.ask_terminal) -> dict:
     """Create the draft (unlinked/missing) or update it (local ahead / in sync), then publish if asked.
 
     Raises SyncError when the status needs another action (pull or fork); ``overwrite`` replaces a draft that
     changed online with the local case. The case's materials go with it (``materials_of`` with
-    ``material_reader``), and its process nodes (``equipment_of`` with ``equipment_resolver``). Returns the new
-    link entry, with ``materials`` and ``equipment`` as the server stored them when sent."""
+    ``material_reader``), and its process nodes (``equipment_of`` with ``equipment_resolver``). A library-form
+    case is expanded first (``library.plan``: ``overrides`` 'accept'/'reject' answers what ``ask`` would be asked)
+    and rewritten clean after. Returns the new link entry, with ``materials`` and ``equipment`` as the server
+    stored them when sent, and ``library`` (the file, messages, links) for a library-form case."""
     v2 = getattr(api, "v2", api)
     case = Path(case)
     st = check(api, case, study)
     graph, settings = load_case(case, study)
+    plan = _prepare(v2, case, graph, overrides, ask)
+    graph = plan.graph if plan else graph
+    derived = plan.derived if plan else None
     client = _client_info(case, graph, st.local_hash, tool, tool_version)
-    materials = {**_with_materials(graph, material_reader), **_with_equipment(graph, equipment_resolver)}
+    materials = {**_with_materials(graph, material_reader, derived),
+                 **_with_equipment(graph, equipment_resolver, derived)}
     history = (st.link or {}).get("history")
     if st.state in ("unlinked", "missing"):
         if st.state == "missing":
@@ -451,8 +564,9 @@ def push(api, case: str | Path, study: str | Path | None = None, publish: bool =
             raise SyncError(f"draft {build['id']} saved but not published: {build['fixes'][0]}")
         build = v2.publish_study_build(build["id"], build["design_hash"])
     entry = _entry(build, st.local_hash, history)
+    lib = _after_library_send(v2, case, build, settings, plan, entry) if plan else None
     write_link(case, st.target, entry)
-    return {**entry, **stored}
+    return {**entry, **stored, **({"library": lib} if lib else {})}
 
 
 def pull(api, case: str | Path, study: str | Path | None = None, allow_placeholders: bool = False,
@@ -467,48 +581,236 @@ def pull(api, case: str | Path, study: str | Path | None = None, allow_placehold
         raise SyncError(st.message)
     if st.state in ("local_ahead", "diverged") and not force:
         raise SyncError(f"{st.message}: pulling would discard the local changes (force to do so, or fork)")
-    out = v2.get_study_build_graph(st.build["id"])
+    local_doc, _ = load_case(case, study)
+    lib = library.is_library(local_doc)
+    out = v2.get_study_build_library(st.build["id"]) if lib else v2.get_study_build_graph(st.build["id"])
     if out.get("placeholders") and not allow_placeholders:
         raise SyncError(f"the build has nodes with no platform model yet ({', '.join(out['placeholders'])}); "
                         "the local runner cannot run them")
     local, _ = load_case(case, study)
-    graph = merge_graph(local, out["graph"])
+    graph = merge_graph(link_slots(local, out["graph"]) if lib else local, out["graph"])
+    if lib:
+        library.write_lock(case, st.target, out.get("refs"))
     spath = Path(study) if study else study_path_for(case) or case.with_name(case.stem + ".study.yaml")
+    settings = _online_settings(out, spath)
+    _write_json(case, graph)
+    _write_study(spath, settings)
+    graph, settings = load_case(case, spath)
+    build = {**st.build, "design_hash": out["design_hash"]}
+    if lib:   # the verbose case keeps its hash; the library file's is recorded next to it
+        entry = {**_entry(build, st.link.get("source_hash"), st.link.get("history")),
+                 "library_hash": source_hash(graph, settings)}
+    else:
+        entry = _entry(build, source_hash(graph, settings), st.link.get("history"))
+    write_link(case, st.target, entry)
+    return entry
+
+
+def _online_settings(out: dict, spath: Path) -> dict:
+    """The build's study settings, with the local-only keys (system graphs, as written) of ``spath``."""
     raw = {}
-    if spath.is_file():   # as written (system graphs may be paths): local-only keys are kept from it
+    if spath.is_file():
         import yaml
         raw = (json.loads(spath.read_text(encoding="utf-8")) if spath.suffix == ".json"
                else yaml.safe_load(spath.read_text(encoding="utf-8"))) or {}
     settings = {k: raw[k] for k in ("systems", "system_name") if k in raw}
     settings.update({k: v for k, v in (out.get("study") or {}).items() if v not in (None, "", [], {})})
-    _write_json(case, graph)
+    return settings
+
+
+def _write_study(spath: Path, settings: dict) -> None:
     if spath.suffix == ".json":
         spath.write_text(json.dumps(settings, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     else:
         import yaml
         spath.write_text(yaml.safe_dump(settings, sort_keys=False, allow_unicode=True), encoding="utf-8")
-    graph, settings = load_case(case, spath)
-    build = {**st.build, "design_hash": out["design_hash"]}
-    entry = _entry(build, source_hash(graph, settings), st.link.get("history"))
+
+
+def touch(api, case: str | Path, study: str | Path | None = None) -> dict:
+    """Record that the case was found in step with its build: the link's ``synced_at`` (and the build's status,
+    revision and design hash) updated, nothing sent. Raises SyncError when the case is not in step."""
+    st = check(api, case, study)
+    if st.state != "in_sync":
+        raise SyncError(f"{st.message}: not in step")
+    entry = {**st.link, "status": st.build["status"], "design_hash": st.build["design_hash"], "synced_at": _now()}
+    for key in ("revision", "revision_of", "forked_from", "forked_from_revision"):
+        if st.build.get(key) is not None:
+            entry[key] = st.build[key]
     write_link(case, st.target, entry)
     return entry
 
 
+def revise(api, case: str | Path, study: str | Path | None = None, base_hash: str | None = None,
+           publish: bool = False, tool: str = "prisma_api", tool_version: str | None = None,
+           material_reader=None, equipment_resolver=None, overrides: str | None = None,
+           ask=library.ask_terminal) -> dict:
+    """Send the local case as the next revision of its build (the revision tag goes up by one).
+
+    A draft is updated in place, replacing what it holds online (``base_hash``: the design hash the caller
+    showed the user, so a build that changed again since is refused; default the build's current one). A build
+    that cannot change (published) is revised into a new draft, ``revision_of`` it; the link moves to it and the
+    old build joins its ``history``. An unlinked case is pushed (revision 1); one in step is left as it is.
+    Materials, equipment and library forms as for ``push``. Returns the new link entry."""
+    v2 = getattr(api, "v2", api)
+    case = Path(case)
+    st = check(api, case, study)
+    if st.state in ("unlinked", "missing", "in_sync"):
+        return push(api, case, study, publish=publish, tool=tool, tool_version=tool_version,
+                    material_reader=material_reader, equipment_resolver=equipment_resolver,
+                    overrides=overrides, ask=ask)
+    graph, settings = load_case(case, study)
+    plan = _prepare(v2, case, graph, overrides, ask)
+    graph = plan.graph if plan else graph
+    derived = plan.derived if plan else None
+    body = {"graph": graph, "study": settings, "client": _client_info(case, graph, st.local_hash, tool, tool_version),
+            **_with_materials(graph, material_reader, derived), **_with_equipment(graph, equipment_resolver, derived)}
+    history = st.link.get("history")
+    if st.build["status"] == "draft":
+        build = v2.update_study_build(st.build["id"], base_hash or st.build["design_hash"], **body)
+    else:
+        build = v2.revise_study_build(st.build["id"], **body)
+        history = (history or []) + [st.build["id"]]
+    stored = {k: build[k] for k in ("materials", "equipment") if build.get(k) is not None}
+    if publish and build["status"] == "draft":
+        if build.get("fixes"):
+            write_link(case, st.target, _entry(build, st.local_hash, history))
+            raise SyncError(f"revision {build.get('revision')} of build {build['id']} saved but not published: "
+                            f"{build['fixes'][0]}")
+        build = v2.publish_study_build(build["id"], build["design_hash"])
+    entry = _entry(build, st.local_hash, history)
+    lib = _after_library_send(v2, case, build, settings, plan, entry) if plan else None
+    write_link(case, st.target, entry)
+    return {**entry, **stored, **({"library": lib} if lib else {})}
+
+
+def fork_to_local(api, case: str | Path, name: str, study: str | Path | None = None, tool: str = "prisma_api",
+                  tool_version: str | None = None, material_reader=None, equipment_resolver=None) -> dict:
+    """Bring the linked build down as a new case: ``<cases>/<name>/<name>.json`` (and its study settings) next
+    to the case's folder, laid out like the case, its ``template_id`` ``name``. On the server it becomes a new
+    draft ``forked_from`` the build (at its revision), and the new case links to it. The case and its build
+    are left as they are. Returns the new case's link entry, with ``path``."""
+    v2 = getattr(api, "v2", api)
+    case = Path(case)
+    if not name or not name.isascii() or not name.replace("_", "").isalnum():
+        raise SyncError(f"{name!r} is not a case name (letters, digits and underscores)")
+    st = check(api, case, study)
+    if st.state in ("unlinked", "missing"):
+        raise SyncError(f"{st.message}: nothing to fork from")
+    new_case = case.parent.parent / name / f"{name}.json"
+    if new_case.parent.exists():
+        raise SyncError(f"{new_case.parent} exists: choose another name")
+    out = v2.get_study_build_graph(st.build["id"])
+    local, _ = load_case(case, study)
+    graph = merge_graph(out["graph"] if library.is_library(local) else local, out["graph"])
+    if "template_id" in graph:
+        graph["template_id"] = name
+    spath = Path(study) if study else study_path_for(case) or case.with_name(case.stem + ".study.yaml")
+    settings = _online_settings(out, spath)
+    new_case.parent.mkdir(parents=True)
+    _write_json(new_case, graph)
+    _write_study(new_case.with_name(f"{name}.study.json" if spath.suffix == ".json" else f"{name}.study.yaml"), settings)
+    graph, settings = load_case(new_case)
+    lhash = source_hash(graph, settings)
+    build = v2.fork_study_build(st.build["id"], graph=graph, study=settings,
+                                client=_client_info(new_case, graph, lhash, tool, tool_version),
+                                **_with_materials(graph, material_reader), **_with_equipment(graph, equipment_resolver))
+    stored = {k: build[k] for k in ("materials", "equipment") if build.get(k) is not None}
+    entry = _entry(build, lhash, [st.build["id"]])
+    write_link(new_case, st.target, entry)
+    return {**entry, **stored, "path": str(new_case)}
+
+
+_MISSING = object()
+
+
+def _item_key(item):
+    if isinstance(item, dict) and "node_id" in item:
+        return ("node", item["node_id"])
+    if isinstance(item, dict) and "src_node_id" in item:
+        return ("edge", item.get("src_node_id"), item.get("dst_node_id"), item.get("stream_id"))
+    return None
+
+
+def _keyed(value):
+    """A list of nodes or edges as ``{key: item}`` (None for any other value)."""
+    if not isinstance(value, list) or not all(_item_key(x) for x in value):
+        return None
+    out = {_item_key(x): x for x in value}
+    return out if len(out) == len(value) else None
+
+
+def _like(value, layout):
+    """``value`` with the key order (and node/edge order) of ``layout`` where the two have the same keys."""
+    if isinstance(value, dict) and isinstance(layout, dict):
+        return {k: _like(value[k], layout.get(k)) for k in [k for k in layout if k in value] + [k for k in value if k not in layout]}
+    kv, kl = _keyed(value), _keyed(layout)
+    if kv is not None and kl is not None:
+        return [_like(kv[k], kl.get(k)) for k in [k for k in kl if k in kv] + [k for k in kv if k not in kl]]
+    return value
+
+
+def _same3(a, b) -> bool:
+    return a is b if a is _MISSING or b is _MISSING else library.same(a, b)
+
+
+def merge3(base, local, online, prefer: str | None = None, path: str = "") -> tuple[Any, list[dict]]:
+    """Three-way merge of two edits of one document: ``base`` (as both last agreed, e.g. the verbose form the
+    last sync wrote), ``local`` and ``online``. A value one side changed takes that side's value; one both
+    changed the same way is kept. Objects merge key by key, node and edge lists item by item (by ``node_id``,
+    by source, target and stream), other values whole. Where both sides changed a value differently, the
+    conflict is listed (``{path, base, local, online}``) and ``prefer`` ('local' or 'online') says which
+    side's value is taken (default local). The result keeps local's key and node order. Returns (merged
+    document, conflicts)."""
+    if _same3(local, online):
+        return local, []
+    if _same3(base, local):
+        return (online if local is _MISSING or online is _MISSING else _like(online, local)), []
+    if _same3(base, online):
+        return local, []
+    if isinstance(local, dict) and isinstance(online, dict):
+        b = base if isinstance(base, dict) else {}
+        out, conflicts = {}, []
+        for k in list(local) + [k for k in online if k not in local]:
+            v, c = merge3(b.get(k, _MISSING), local.get(k, _MISSING), online.get(k, _MISSING), prefer,
+                          f"{path}.{k}" if path else str(k))
+            conflicts += c
+            if v is not _MISSING:
+                out[k] = v
+        return out, conflicts
+    kl, ko = _keyed(local), _keyed(online)
+    if kl is not None and ko is not None:
+        kb, items, conflicts = _keyed(base) or {}, [], []
+        for k in list(kl) + [k for k in ko if k not in kl]:
+            label = k[1] if k[0] == "node" else f"{k[1]}->{k[2]}:{k[3]}"
+            v, c = merge3(kb.get(k, _MISSING), kl.get(k, _MISSING), ko.get(k, _MISSING), prefer, f"{path}[{label}]")
+            conflicts += c
+            if v is not _MISSING:
+                items.append(v)
+        return items, conflicts
+    taken = local if prefer != "online" else online if _MISSING in (local, online) else _like(online, local)
+    shown = {side: "(missing)" if v is _MISSING else v for side, v in (("base", base), ("local", local), ("online", online))}
+    return taken, [{"path": path, **shown}]
+
+
 def fork(api, case: str | Path, study: str | Path | None = None, name: str | None = None,
          publish: bool = False, tool: str = "prisma_api", tool_version: str | None = None,
-         material_reader=None, equipment_resolver=None) -> dict:
+         material_reader=None, equipment_resolver=None, overrides: str | None = None,
+         ask=library.ask_terminal) -> dict:
     """A new draft from the local case, forked from the linked build (kept as it is); the link moves to it.
-    The case's materials and process nodes go with it, as for ``push``."""
+    The case's materials and process nodes go with it, and a library-form case is expanded, as for ``push``."""
     v2 = getattr(api, "v2", api)
     case = Path(case)
     st = check(api, case, study)
     if st.state in ("unlinked", "missing"):
         raise SyncError(f"{st.message}: nothing to fork from (push instead)")
     graph, settings = load_case(case, study)
+    plan = _prepare(v2, case, graph, overrides, ask)
+    graph = plan.graph if plan else graph
+    derived = plan.derived if plan else None
     build = v2.fork_study_build(st.build["id"], name=name, graph=graph, study=settings,
                                 client=_client_info(case, graph, st.local_hash, tool, tool_version),
-                                **_with_materials(graph, material_reader),
-                                **_with_equipment(graph, equipment_resolver))
+                                **_with_materials(graph, material_reader, derived),
+                                **_with_equipment(graph, equipment_resolver, derived))
     stored = {k: build[k] for k in ("materials", "equipment") if build.get(k) is not None}
     history = (st.link.get("history") or []) + [st.build["id"]]
     if publish:
@@ -517,8 +819,127 @@ def fork(api, case: str | Path, study: str | Path | None = None, name: str | Non
             raise SyncError(f"fork {build['id']} saved but not published: {build['fixes'][0]}")
         build = v2.publish_study_build(build["id"], build["design_hash"])
     entry = _entry(build, st.local_hash, history)
+    lib = _after_library_send(v2, case, build, settings, plan, entry) if plan else None
     write_link(case, st.target, entry)
-    return {**entry, **stored}
+    return {**entry, **stored, **({"library": lib} if lib else {})}
+
+
+def library_form(api, case: str | Path, study: str | Path | None = None) -> dict:
+    """Write the linked build's library form to ``<name>.library.json`` next to the case; returns
+    ``{"path", "build_id", "refs"}`` (``refs``: the links, with ``history`` for derived records)."""
+    v2 = getattr(api, "v2", api)
+    case = Path(case)
+    target = target_of(api)
+    link_entry = read_link(case, target)
+    if not link_entry:
+        raise SyncError(f"{case} is not linked on {target}: push it first")
+    _, settings = load_case(case, study)
+    path, out, lhash = _write_library(v2, case, link_entry["build_id"], settings)
+    if out.get("design_hash") == link_entry.get("design_hash"):   # written from the build the link agrees with
+        write_link(case, target, {**link_entry, "library_hash": lhash})
+    return {"path": str(path), "build_id": link_entry["build_id"], "refs": out.get("refs") or []}
+
+
+def round_trip_forms(api, case: str | Path, study: str | Path | None = None) -> dict:
+    """Write the linked build's two forms next to the case: ``<name>.verbose.json`` (the build's design, every
+    value written out, laid out like the case) and ``<name>.library.json`` (``library_form``). The case file is
+    not touched. Returns ``{"verbose", "library", "build_id", "refs"}``."""
+    v2 = getattr(api, "v2", api)
+    case = Path(case)
+    link_entry = read_link(case, target_of(api))
+    if not link_entry:
+        raise SyncError(f"{case} is not linked on {target_of(api)}: push it first")
+    out = v2.get_study_build_graph(link_entry["build_id"])
+    local, _ = load_case(case, study)
+    vpath = library.verbose_path(case)
+    _write_json(vpath, merge_graph(local, out["graph"]))
+    lib = library_form(api, case, study)
+    return {"verbose": str(vpath), "library": lib["path"], "build_id": link_entry["build_id"], "refs": lib["refs"]}
+
+
+# ── Automatic round trip ──────────────────────────────────────────────────────
+
+AUTO_ENV = "PRISMA_CASE_AUTOSYNC"
+_OFF = ("0", "off", "false", "no", "none")
+
+
+class AutoSyncWarning(UserWarning):
+    """``auto_sync`` could not send a case or write its forms; the caller's work goes on."""
+
+
+_auto_done: dict[tuple, dict] = {}   # (case, server, content hash) -> result: one round trip per content per process
+
+
+def auto_target() -> str | None:
+    """``"dev"``, ``"prod"`` or None (off): ``PRISMA_CASE_AUTOSYNC`` when it names one, else the server the
+    config's ``dev`` flag names. Raises SyncError when there is no config (nothing is prompted for)."""
+    raw = os.getenv(AUTO_ENV, "on").strip().lower()
+    if raw in _OFF:
+        return None
+    if raw in ("dev", "prod"):
+        return raw
+    from .config import config_from_env, load_config
+    cfg = load_config() or config_from_env()
+    if cfg is None:
+        raise SyncError("no prisma_api config or PRISMA_API_KEY (set one up, or set PRISMA_CASE_AUTOSYNC=off)")
+    return "dev" if cfg.get("dev") else "prod"
+
+
+def round_trip(api, case: str | Path, study: str | Path | None = None, tool: str = "prisma_api",
+               tool_version: str | None = None, material_reader=None, equipment_resolver=None) -> dict:
+    """Send the case as its state on the server asks, then write both forms (``round_trip_forms``).
+
+    Not there yet, or ahead of its draft: ``push`` (creates or updates the draft); ahead of a published build:
+    ``fork`` (a new draft, the link moves to it); in step: nothing is sent. Raises SyncError for a case that
+    changed online (pull or fork it first), and library.DecisionNeeded for a library form whose added values
+    need the user's answer (nothing is asked here). Returns ``{"action", "build_id", "edit_url", "verbose",
+    "library", "refs"}`` (plus ``materials``/``equipment`` when sent)."""
+    st = check(api, case, study)
+    kw = {"tool": tool, "tool_version": tool_version, "material_reader": material_reader,
+          "equipment_resolver": equipment_resolver, "ask": None}
+    if st.state in ("unlinked", "missing") or st.state == "local_ahead" and st.build["status"] == "draft":
+        entry, action = push(api, case, study, **kw), "pushed"
+    elif st.state == "local_ahead":
+        entry, action = fork(api, case, study, **kw), "forked"
+    elif st.state == "in_sync":
+        entry, action = st.link, "in step"
+    else:
+        raise SyncError(f"{st.message}; not sent (see prisma-case status {case})")
+    stored = {k: entry[k] for k in ("materials", "equipment") if k in entry}
+    return {"action": action, "build_id": entry["build_id"], "edit_url": entry.get("edit_url"),
+            **stored, **round_trip_forms(api, case, study)}
+
+
+def auto_sync(case: str | Path, study: str | Path | None = None, *, api=None, tool: str = "prisma_api",
+              tool_version: str | None = None, material_reader=None, equipment_resolver=None) -> dict | None:
+    """Send the case to the platform and write its verbose and library forms next to it, without raising.
+
+    ``round_trip`` on the server ``auto_target`` names. A case that changed online is not sent: that is a
+    warning, as is any other failure (no config, no network, a key outside the case-study-builder team). Runs once per case content per process; off with
+    ``PRISMA_CASE_AUTOSYNC=off``. ``<name>.library.json``/``.verbose.json`` files are forms, never sent here.
+    Returns ``round_trip``'s answer with ``server``, or None."""
+    case = Path(case)
+    try:
+        if library.is_form(case):
+            return None
+        server = auto_target()
+        if server is None:
+            return None
+        graph, settings = load_case(case, study)
+        key = (str(case.resolve()), server, source_hash(graph, settings))
+        if key in _auto_done:
+            return _auto_done[key]
+        if api is None:
+            with contextlib.redirect_stdout(io.StringIO()):   # init announces the server; stay quiet
+                from . import init
+                api = init(local_dev=server == "dev")
+        out = {**round_trip(api, case, study, tool, tool_version, material_reader, equipment_resolver),
+               "server": server}
+        _auto_done[key] = out
+        return out
+    except Exception as exc:  # noqa: BLE001 -- never stops the caller: one warning
+        warnings.warn(f"prisma-case auto-sync of {case.name} skipped: {exc}", AutoSyncWarning, stacklevel=2)
+        return None
 
 
 def link(api, case: str | Path, build_id: int) -> dict:
@@ -592,6 +1013,16 @@ def _print_entry(verb: str, entry: dict, args) -> None:
         record = f"record {e['record']}" + (" (new)" if e.get("record_created") else "")
         print(f"  equipment {e['tag']}: {what}, {record}" + (", resolved" if e.get("resolved") else "")
               + (f", Equipment {e['legacy_equipment']}" if e.get("legacy_equipment") else ""))
+    for item in (entry.get("materials") or []) + (entry.get("equipment") or []):
+        if item.get("story"):
+            print(f"    {item.get('name') or item.get('tag')}: {item['story']}")
+    lib = entry.get("library")
+    if lib:
+        for line in lib.get("messages") or []:
+            print(f"  library: {line}")
+        print(f"  library form: {lib['path']} ({len(lib.get('refs') or [])} links)")
+        for line in library.history_lines(lib.get("refs")):
+            print(line)
 
 
 def main(argv: list[str] | None = None, tool: str = "prisma_api", tool_version: str | None = None,
@@ -626,6 +1057,9 @@ def main(argv: list[str] | None = None, tool: str = "prisma_api", tool_version: 
         p.add_argument("--name", help="Study name for a fork")
         p.add_argument("--dry-run", action="store_true",
                        help="Show the design the server would make, its checks and the sync state; write nothing")
+        p.add_argument("--overrides", choices=["accept", "reject"],
+                       help="A library-form case: answer for values its links add that no saved answer covers "
+                            "(accept: new records derived from the linked ones; reject: leave them out)")
     p = sub.add_parser("pull", help="Write the build's design into the local case")
     case_args(p)
     p.add_argument("--yes", action="store_true")
@@ -636,6 +1070,13 @@ def main(argv: list[str] | None = None, tool: str = "prisma_api", tool_version: 
     p.add_argument("--name", help="Study name (default '<name> rN')")
     p.add_argument("--publish", action="store_true", help="Publish the fork too")
     p.add_argument("--yes", action="store_true")
+    p.add_argument("--overrides", choices=["accept", "reject"],
+                   help="A library-form case: answer for values its links add (see push)")
+    p = sub.add_parser("library", help="Write the linked build's library form to <name>.library.json")
+    case_args(p)
+    p = sub.add_parser("roundtrip", help="Send the case if it changed, then write <name>.verbose.json and "
+                                         "<name>.library.json from its build")
+    case_args(p)
     p = sub.add_parser("link", help="Link the case to an existing build")
     case_args(p)
     p.add_argument("build_id", type=int)
@@ -691,6 +1132,27 @@ def main(argv: list[str] | None = None, tool: str = "prisma_api", tool_version: 
             _print_entry("linked", link(api, args.case, args.build_id), args)
             return 0
 
+        if args.command == "library":
+            out = library_form(api, args.case, args.study)
+            if args.json:
+                print(json.dumps(out, indent=2, ensure_ascii=False))
+            else:
+                print(f"library form of build {out['build_id']}: {out['path']} ({len(out['refs'])} links)")
+                for line in library.history_lines(out["refs"]):
+                    print(line)
+            return 0
+
+        if args.command == "roundtrip":
+            out = round_trip(api, args.case, args.study, tool, tool_version, material_reader, equipment_resolver)
+            if args.json:
+                print(json.dumps(out, indent=2, ensure_ascii=False))
+            else:
+                print(f"{out['action']}: build {out['build_id']}" + (f"\n  edit url: {out['edit_url']}" if out.get("edit_url") else ""))
+                print(f"  verbose form: {out['verbose']}\n  library form: {out['library']} ({len(out['refs'])} links)")
+                for line in library.history_lines(out["refs"]):
+                    print(line)
+            return 0
+
         st = check(api, args.case, args.study)
         if args.command == "status":
             if args.json:
@@ -705,6 +1167,11 @@ def main(argv: list[str] | None = None, tool: str = "prisma_api", tool_version: 
             publish = args.command == "publish"
             if args.dry_run:
                 graph, settings = load_case(args.case, args.study)
+                plan = library.plan(v2, args.case, graph, ask=None, policy=args.overrides or "reject", save=False) \
+                    if library.is_library(graph) else None
+                for line in (plan.messages if plan else []):
+                    print(f"  library: {line}")
+                graph = plan.graph if plan else graph
                 out = v2.create_study_build(graph=graph, study=settings, dry_run=True)
                 report = {"status": st.to_dict(), "fixes": out["fixes"], "warns": out["warns"],
                           "design": {k: out["state"][k] for k in ("name", "desc", "locs", "time", "scen", "tea", "lca", "kpis")},
@@ -722,11 +1189,11 @@ def main(argv: list[str] | None = None, tool: str = "prisma_api", tool_version: 
             if st.state in ("online_ahead", "diverged") or st.state == "local_ahead" and "fork" in st.actions:
                 choice = _ask(st, [a for a in st.actions if a in ("fork", "pull", "overwrite")], args)
                 if choice == "fork":
-                    _print_entry("forked", fork(api, args.case, args.study, args.name, publish, tool=tool, tool_version=tool_version, material_reader=material_reader, equipment_resolver=equipment_resolver), args)
+                    _print_entry("forked", fork(api, args.case, args.study, args.name, publish, tool=tool, tool_version=tool_version, material_reader=material_reader, equipment_resolver=equipment_resolver, overrides=getattr(args, 'overrides', None)), args)
                 elif choice == "pull":
                     _print_entry("pulled", pull(api, args.case, args.study, force=st.state == "diverged"), args)
                 elif choice == "overwrite":
-                    _print_entry("pushed", push(api, args.case, args.study, publish, overwrite=True, tool=tool, tool_version=tool_version, material_reader=material_reader, equipment_resolver=equipment_resolver), args)
+                    _print_entry("pushed", push(api, args.case, args.study, publish, overwrite=True, tool=tool, tool_version=tool_version, material_reader=material_reader, equipment_resolver=equipment_resolver, overrides=getattr(args, 'overrides', None)), args)
                 else:
                     print(f"{st.state}: {st.message}. Nothing done; choose with --on-conflict "
                           f"{'|'.join(st.actions)}", file=sys.stderr)
@@ -738,7 +1205,7 @@ def main(argv: list[str] | None = None, tool: str = "prisma_api", tool_version: 
                     st.build, _client_info(Path(args.case), graph, st.local_hash, tool, tool_version))
                 if not changes:
                     if st.link.get("design_hash") != st.build["design_hash"]:
-                        push(api, args.case, args.study, tool=tool, tool_version=tool_version, material_reader=material_reader, equipment_resolver=equipment_resolver)  # link only
+                        push(api, args.case, args.study, tool=tool, tool_version=tool_version, material_reader=material_reader, equipment_resolver=equipment_resolver, overrides=getattr(args, 'overrides', None))  # link only
                     print(f"in step with build {st.build['id']} ({st.build['status']}): nothing to send")
                     return 0
                 what = f"refresh draft {st.build['id']}'s provenance (" + ", ".join(
@@ -748,7 +1215,7 @@ def main(argv: list[str] | None = None, tool: str = "prisma_api", tool_version: 
             if not _confirm(f"{what}{' and publish it' if publish else ''} on {st.target}?", args):
                 print("Nothing sent (pass --yes to skip this question).", file=sys.stderr)
                 return 2
-            _print_entry("published" if publish else "pushed", push(api, args.case, args.study, publish, tool=tool, tool_version=tool_version, material_reader=material_reader, equipment_resolver=equipment_resolver), args)
+            _print_entry("published" if publish else "pushed", push(api, args.case, args.study, publish, tool=tool, tool_version=tool_version, material_reader=material_reader, equipment_resolver=equipment_resolver, overrides=getattr(args, 'overrides', None)), args)
             return 0
 
         if args.command == "pull":
@@ -765,9 +1232,9 @@ def main(argv: list[str] | None = None, tool: str = "prisma_api", tool_version: 
             if not _confirm(f"send {args.case} as a new draft forked from build {(st.build or {}).get('id')}?", args):
                 print("Nothing sent.", file=sys.stderr)
                 return 2
-            _print_entry("forked", fork(api, args.case, args.study, args.name, args.publish, tool=tool, tool_version=tool_version, material_reader=material_reader, equipment_resolver=equipment_resolver), args)
+            _print_entry("forked", fork(api, args.case, args.study, args.name, args.publish, tool=tool, tool_version=tool_version, material_reader=material_reader, equipment_resolver=equipment_resolver, overrides=getattr(args, 'overrides', None)), args)
             return 0
-    except (SyncError, PrismaConflictError) as exc:
+    except (SyncError, PrismaConflictError, library.LibraryError) as exc:
         print(exc, file=sys.stderr)
         return 2
     except requests.HTTPError as exc:

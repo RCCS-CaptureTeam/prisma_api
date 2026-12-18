@@ -332,9 +332,60 @@ Each push records where the case came from on the build (its Provenance page): t
 case's git checkout, the repository name, commit and release tag (`git describe --tags`). Servers before
 prisma_cloud 0.6.27 drop the release tag and the tool version.
 
+#### Round trip and automatic sync
+
+`prisma-case roundtrip <case>` sends the case when it changed (push, or fork from a published build) and writes
+the platform's two forms of it next to the case: `<name>.verbose.json` and `<name>.library.json` (below).
+`case_sync.auto_sync(case)` does the same as a matter of course: PrISMa-Platform-v2 calls it on every
+`load_case`. It never raises; anything that stops it is one `AutoSyncWarning`. Set `PRISMA_CASE_AUTOSYNC=off`
+to turn it off, or `dev`/`prod` to pick the server (default: the one your config names). Guide:
+[Case round trip](docs/guide/case-round-trip.md).
+
+#### Library form
+
+`prisma-case library <case>` writes `<name>.library.json` next to the case. It is the build's flowsheet with
+each material block and node config that the server holds as a record replaced by the record's library name, in
+the node's `library` key:
+
+```json
+{"node_id": "feed_fan", "model_path": "…", "library": "fan_0002"}
+{"node_id": "sorbent", "model_path": "…", "library": "LAGNAK_clean_0001",
+ "config": {"material": {"source": "local"}}}
+```
+
+A library name is the record's fixed serial name on the server: the process model's kind for equipment
+(`adsorber_0001`, counted across all cases), the material name for a material (`Zeolite_13X_0002` is its second
+record). Each record also has a nice name you can change on the platform's library names page (`/library-names/`,
+or `api.v2.rename_library_name`); files keep the serial name, and a nice name is read too. The node's `config`
+holds only what the case adds to the record: values over an equipment record's config, or under
+`config.material` over a material record's block (a store material's pointer keys stay there too). Blocks with
+no exact record stay written out. `pull` keeps a library file in the library form.
+
+`<name>.library.lock.json`, written with the library form, pins each name to the content it named (server, kind,
+nice name, content hash and, for a derived record, its history). A name that names other content on the server
+(another server, where it is other data) is refused.
+
+A library file can be sent like the case: `push`, `publish` and `fork`. The client expands each link from the
+server (`resolve_library_refs`), so the build is stored verbose. It compares each value the node's `config` adds
+to its record with the record:
+
+- **(a) Redundant:** the record holds the same value. It is reported, dropped, and removed from the file.
+- **(b) Changed and (c) added:** you are asked once. The answer is saved in `<name>.library-answers.json`
+  for later runs. Without a terminal, pass `--overrides accept|reject`; otherwise the command stops with
+  exit 2. **Yes:** the server stores a new record, with the next serial name, derived from the linked one, with
+  provenance (`derived_from`, `changes`, `decision`, `story`). The library file comes back linked to it; its
+  `history` line is in the lock file. **No:** the record's values are sent, and the file is rewritten without
+  yours.
+
+A store material (`"source": "local"`, …) cannot take changed values; write its block out in full. The link
+file records both forms (`source_hash` of the verbose form sent, `library_hash`). Details:
+`prisma_api/library.py`. This needs a prisma_cloud with library names (`/api/v2/library-names/`). Links of
+earlier layouts (`{"$material": …, "record", "hash"}` in the config or in `library`) are still read.
+
 The link lives in `<name>.cloud.json` next to the case (no secrets). Methods on `api.v2`:
 `study_build_catalogue`, `list_study_builds`, `get_study_build`, `create_study_build`,
-`update_study_build`, `publish_study_build`, `fork_study_build`, `get_study_build_graph`,
+`update_study_build`, `publish_study_build`, `fork_study_build`, `get_study_build_graph`, `get_study_build_library`, `resolve_library_refs`,
+`list_library_names`, `get_library_name`, `rename_library_name`,
 `study_build_timeline`, `set_study_build_status` (all need prisma_cloud >= 0.6.26; older servers answer 404); a 409 raises `PrismaConflictError`. `create/update/fork_study_build` take `materials=[...]` (stored by prisma_cloud >= 0.6.33, ignored by older servers) and `equipment=[...]` (stored by prisma_cloud >= 0.7.1). Details:
 `prisma_api/case_sync.py`.
 
