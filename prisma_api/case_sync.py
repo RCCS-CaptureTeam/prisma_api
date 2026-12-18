@@ -76,6 +76,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import copy
 import hashlib
 import io
 import json
@@ -320,6 +321,24 @@ def _with_equipment(graph: dict, resolver, derived: dict | None = None) -> dict:
     return {"equipment": docs} if docs else {}
 
 
+def link_slots(local: dict, remote: dict) -> dict:
+    """``local`` with a ``library`` key, before ``config``, in each node to which ``remote`` gives a library link
+    and that has none: laid out by it, the link takes the config's place."""
+    out = copy.deepcopy(local)
+    linked = {n.get("node_id") for n in (remote.get("graph") or {}).get("nodes") or []
+              if isinstance(n, dict) and library.NODE_LINK in n}
+    for n in (out.get("graph") or {}).get("nodes") or []:
+        if not isinstance(n, dict) or n.get("node_id") not in linked or library.NODE_LINK in n or "config" not in n:
+            continue
+        items = list(n.items())
+        n.clear()
+        for k, v in items:
+            if k == "config":
+                n[library.NODE_LINK] = None
+            n[k] = v
+    return out
+
+
 def merge_graph(local: dict, remote: dict) -> dict:
     """``remote`` laid out like ``local``: local key order and node/edge order kept, so a pull diffs minimally."""
     def ordered(old: dict, new: dict) -> dict:
@@ -452,8 +471,8 @@ def _prepare(v2, case: Path, graph: dict, overrides: str | None, ask) -> library
 
 def _write_library(v2, case: str | Path, build_id: int, settings: dict) -> tuple[Path, dict, str]:
     """Write the build's library form to ``<name>.library.json`` (laid out like the file there, else like the
-    case, each link in its node's ``library`` key: ``library.lift_links``); returns (path, the server's answer,
-    the file's source hash)."""
+    case, each node's ``library`` name in its config's place) and pin its names in ``<name>.library.lock.json``;
+    returns (path, the server's answer, the file's source hash)."""
     case = Path(case)
     out = v2.get_study_build_library(build_id)
     path = library.library_path(case)
@@ -462,8 +481,9 @@ def _write_library(v2, case: str | Path, build_id: int, settings: dict) -> tuple
         local = json.loads(layout.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         local = out["graph"]
-    graph = library.lift_links(merge_graph(library.inline_links(local), out["graph"]))
+    graph = merge_graph(link_slots(local, out["graph"]), out["graph"])
     _write_json(path, graph)
+    library.write_lock(case, target_of(v2), out.get("refs"))
     return path, out, source_hash(graph, settings)
 
 
@@ -548,9 +568,9 @@ def pull(api, case: str | Path, study: str | Path | None = None, allow_placehold
         raise SyncError(f"the build has nodes with no platform model yet ({', '.join(out['placeholders'])}); "
                         "the local runner cannot run them")
     local, _ = load_case(case, study)
-    graph = merge_graph(library.inline_links(local), out["graph"])
-    if lib:   # links written in each node's library key
-        graph = library.lift_links(graph)
+    graph = merge_graph(link_slots(local, out["graph"]) if lib else local, out["graph"])
+    if lib:
+        library.write_lock(case, st.target, out.get("refs"))
     spath = Path(study) if study else study_path_for(case) or case.with_name(case.stem + ".study.yaml")
     raw = {}
     if spath.is_file():   # as written (system graphs may be paths): local-only keys are kept from it
