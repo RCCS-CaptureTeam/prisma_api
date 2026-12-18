@@ -338,7 +338,8 @@ prisma_cloud 0.6.27 drop the release tag and the tool version.
 the platform's two forms of it next to the case: `<name>.verbose.json` and `<name>.library.json` (below).
 `case_sync.auto_sync(case)` does the same as a matter of course: PrISMa-Platform-v2 calls it on every
 `load_case`. It never raises; anything that stops it is one `AutoSyncWarning`. Set `PRISMA_CASE_AUTOSYNC=off`
-to turn it off, or `dev`/`prod` to pick the server (default: the one your config names). Guide:
+to turn it off, or `dev`/`prod` to pick the server (default: the one your config names). Needs prisma_cloud
+>= 0.7.1; on older servers `auto_sync` only warns. Guide:
 [Case round trip](docs/guide/case-round-trip.md).
 
 #### Library form
@@ -379,14 +380,15 @@ to its record with the record:
 
 A store material (`"source": "local"`, …) cannot take changed values; write its block out in full. The link
 file records both forms (`source_hash` of the verbose form sent, `library_hash`). Details:
-`prisma_api/library.py`. This needs a prisma_cloud with library names (`/api/v2/library-names/`). Links of
+`prisma_api/library.py`. This needs prisma_cloud >= 0.7.1 (`/api/v2/library-names/`); older servers answer 404. Links of
 earlier layouts (`{"$material": …, "record", "hash"}` in the config or in `library`) are still read.
 
 The link lives in `<name>.cloud.json` next to the case (no secrets). Methods on `api.v2`:
 `study_build_catalogue`, `list_study_builds`, `get_study_build`, `create_study_build`,
-`update_study_build`, `publish_study_build`, `fork_study_build`, `get_study_build_graph`, `get_study_build_library`, `resolve_library_refs`,
-`list_library_names`, `get_library_name`, `rename_library_name`,
-`study_build_timeline`, `set_study_build_status` (all need prisma_cloud >= 0.6.26; older servers answer 404); a 409 raises `PrismaConflictError`. `create/update/fork_study_build` take `materials=[...]` (stored by prisma_cloud >= 0.6.33, ignored by older servers) and `equipment=[...]` (stored by prisma_cloud >= 0.7.1). Details:
+`update_study_build`, `publish_study_build`, `fork_study_build`, `get_study_build_graph`,
+`study_build_timeline`, `set_study_build_status` (all need prisma_cloud >= 0.6.26; older servers answer 404), and
+`revise_study_build`, `get_study_build_library`, `resolve_library_refs`, `list_library_names`, `get_library_name`,
+`rename_library_name` (need prisma_cloud >= 0.7.1); a 409 raises `PrismaConflictError`. `create/update/fork_study_build` take `materials=[...]` (stored by prisma_cloud >= 0.6.33, ignored by older servers) and `equipment=[...]` (stored by prisma_cloud >= 0.7.1). Details:
 `prisma_api/case_sync.py`.
 
 ### Curated ontology (`prisma-ontology`, team only to send)
@@ -650,3 +652,4 @@ before upgrading for breaking changes and deprecations.
 - 0.4.11: the release tag and tool version recorded on case builds by `prisma-case push` / `fork` need prisma_cloud >= 0.6.27 (older servers drop them; nothing else changes). The ontology endpoints behind `prisma-ontology` and `push_ontology`, `send_ontology`, `list_ontologies`, `get_ontology` and `list_ontology_releases` need prisma_cloud >= 0.6.28; older servers answer 404. Sending also needs a key belonging to an active staff user in the server's ontology curators group.
 - 0.5.0: packing ticked files that no manifest source reads as raw files (`prisma-dataset pack` / `send`, kept and publishable on Zenodo but not ingested) needs prisma_cloud >= 0.6.30. The Material table (`list_material_definitions`, `get_material_definition`, `get_material_definition_record`, `send_material_definitions`) and the materials sent by `prisma-case push` / `publish` / `fork` (`materials=` on `create_study_build`, `update_study_build`, `fork_study_build`) need prisma_cloud >= 0.6.33; older servers answer 404 to the material endpoints and accept case pushes without storing their materials. `send_material_definitions` also needs a key belonging to an active staff user in the server's case-study-builder team.
 - 0.5.1: the case equipment endpoints (`list_equipment_classes`, `list_case_equipment`, `get_case_equipment`, `get_case_equipment_record`) and the process nodes sent by `prisma-case push` / `publish` / `fork` (`equipment=` on `create_study_build`, `update_study_build`, `fork_study_build`, and `equipment_resolver`) need prisma_cloud >= 0.7.1; older servers answer 404 to the equipment endpoints and accept case pushes without storing their equipment. Reading needs any API key.
+- 0.5.2: the library form (`prisma-case library`, library-form `push` / `publish` / `fork` with `--overrides`, `get_study_build_library`, `resolve_library_refs`, `list_library_names`, `get_library_name`, `rename_library_name`), the round trip (`prisma-case roundtrip`, `case_sync.round_trip`, `case_sync.auto_sync`) and build revisions (`revise_study_build`, `case_sync.revise`) need prisma_cloud >= 0.7.1; older servers answer 404, and `auto_sync` only warns (`AutoSyncWarning`). Sending cases and renaming library names need a key in the server's case-study-builder team; resolving library names needs any API key. `PRISMA_CASE_AUTOSYNC=off` turns automatic sync off.
